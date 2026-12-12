@@ -46,18 +46,57 @@ export function Reports() {
     <div className="page reports-page">
       <PageHeader title="Reports & Audit History" description="Demonstration report previews and browser-native export" actions={<><Badge tone={mode === "mock" ? "warning" : "success"}>{mode === "mock" ? "Demo Report" : "Live Integration Pending"}</Badge><Button onClick={() => window.print()}><Printer size={14} />Print / PDF</Button></>} />
       <div className="report-layout">
-        <Card className="report-list"><div className="card-header"><div><span className="eyebrow">Report library</span><h2>Available reports</h2></div></div>{reportOptions.map((report) => <button key={report} className={`report-option ${selected === report ? "report-option--active" : ""}`} onClick={() => setSelected(report)}><strong>{report}</strong><span>Fictional demonstration</span></button>)}</Card>
+        <Card className="report-list">
+          <div className="card-header">
+            <div><span className="eyebrow">Report library</span><h2>Available reports</h2></div>
+          </div>
+          {reportOptions.map((report) => (
+            <button
+              key={report}
+              className={`report-option ${selected === report ? "report-option--active" : ""}`}
+              onClick={() => setSelected(report)}
+            >
+              <strong>{report}</strong>
+              <span>Fictional demonstration</span>
+            </button>
+          ))}
+        </Card>
         <Card className="report-preview">
           <div className="report-paper">
-            <div className="report-brand"><div><span>QSHIELD</span><strong>{snapshot.organization.name}</strong></div><Badge tone="warning">Demonstration report</Badge></div>
+            <div className="report-brand">
+              <div><span>QSHIELD</span><strong>{snapshot.organization.name}</strong></div>
+              <Badge tone="warning">Demonstration report</Badge>
+            </div>
             <h1>{selected}</h1>
             <p className="report-meta">Prepared 12 December 2026 · Target migration 31 December 2028 · Fictional data</p>
-            <div className="report-summary-grid"><div><span>Deadline feasibility</span><strong>{deadlineFeasible ? "Feasible" : "Infeasible"}</strong></div><div><span>Budget feasibility</span><strong>{budgetFeasible ? "Feasible" : "Infeasible"}</strong></div><div><span>Projected completion</span><strong>{snapshot.projectedCompletion ?? "Unknown"}</strong></div><div><span>Evidence coverage</span><strong>{snapshot.evidence.length} records</strong></div></div>
-            <section><h2>Executive summary</h2><p>This demonstration report summarizes the existing Foray National Bank mock snapshot. The 2030 Helix HSM firmware dependency remains the explicit migration blocker. No live assessment or verified intelligence result is claimed.</p></section>
-            <section><h2>Supplier and dependency context</h2><p>{snapshot.suppliers.length} fictional suppliers, {snapshot.dependencies.length} dependency edges and {snapshot.migrationTasks.filter((task) => task.status === "blocked").length} blocked migration task are represented in this report.</p></section>
-            <section><h2>Assumptions and limitations</h2><ul><li>December 2028 remains the target deadline.</li><li>June 2030 is the illustrative firmware availability date.</li><li>Mock Passport signatures are not cryptographically verified.</li><li>Unknown evidence is not classified as safe or vulnerable.</li></ul></section>
+            <div className="report-summary-grid">
+              <div><span>Deadline feasibility</span><strong>{deadlineFeasible ? "Feasible" : "Infeasible"}</strong></div>
+              <div><span>Budget feasibility</span><strong>{budgetFeasible ? "Feasible" : "Infeasible"}</strong></div>
+              <div><span>Projected completion</span><strong>{snapshot.projectedCompletion ?? "Unknown"}</strong></div>
+              <div><span>Evidence coverage</span><strong>{snapshot.evidence.length} records</strong></div>
+            </div>
+            <section>
+              <h2>Executive summary</h2>
+              <p>This demonstration report summarizes the existing Foray National Bank mock snapshot. The 2030 Helix HSM firmware dependency remains the explicit migration blocker. No live assessment or verified intelligence result is claimed.</p>
+            </section>
+            <section>
+              <h2>Supplier and dependency context</h2>
+              <p>{snapshot.suppliers.length} fictional suppliers, {snapshot.dependencies.length} dependency edges and {snapshot.migrationTasks.filter((task) => task.status === "blocked").length} blocked migration task are represented in this report.</p>
+            </section>
+            <section>
+              <h2>Assumptions and limitations</h2>
+              <ul>
+                <li>December 2028 remains the target deadline.</li>
+                <li>June 2030 is the illustrative firmware availability date.</li>
+                <li>Mock Passport signatures are not cryptographically verified.</li>
+                <li>Unknown evidence is not classified as safe or vulnerable.</li>
+              </ul>
+            </section>
           </div>
-          <div className="report-actions"><Button onClick={()={() => download("csv")}><Download size={14} />CSV</Button><Button onClick={() => download("json")}><FileJson size={14} />JSON</Button></div>
+          <div className="report-actions">
+            <Button onClick={() => download("csv")}><Download size={14} />CSV</Button>
+            <Button onClick={() => download("json")}><FileJson size={14} />JSON</Button>
+          </div>
         </Card>
       </div>
     </div>

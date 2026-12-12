@@ -19,8 +19,13 @@ import { ActionCentre } from "./pages/ActionCentre";
 import { Reports } from "./pages/Reports";
 import { PrivacySettings } from "./pages/PrivacySettings";
 
-const pages = [
-];
+interface PlaceholderPageDefinition {
+  path: string;
+  title: string;
+  description: string;
+}
+
+const pages: PlaceholderPageDefinition[] = [];
 
 export default function App() {
   return (

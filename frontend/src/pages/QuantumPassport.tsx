@@ -69,6 +69,7 @@ export function QuantumPassport() {
   }
 
   async function createPassport() {
+    if (!snapshot) return;
     const product = snapshot.products.find((item) => item.supplierId === "sup-nimbus") ?? snapshot.products[0];
     if (!product) return;
     const created: Passport = {
