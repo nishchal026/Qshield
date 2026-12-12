@@ -6,7 +6,7 @@ import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { useOrganization } from "../context/OrganizationContext";
 import { getApiAdapter } from "../api/adapters";
-import type { AssessmentResult } from "../api/types";
+import type { AssessmentRecord, AssessmentResult } from "../api/types";
 import type { Evidence, QuantumPassport as Passport } from "../types/domain";
 
 type DemoState = "valid" | "tampered" | "expired" | "untrusted" | "revoked";
@@ -135,13 +135,12 @@ export function QuantumPassport() {
   if (!selected) return <div className="page"><PageHeader title="Quantum Readiness Passport" /><Card className="state-card"><h2>No Passports available</h2><p>Create or import a product Passport.</p></Card></div>;
 
   const verificationTone = demoState === "valid" ? "success" : demoState === "tampered" || demoState === "revoked" ? "danger" : "warning";
-  const payload = {
+  const payload: AssessmentRecord = {
     record_id: `assessment-${selected.id}`,
     component_id: selected.productId,
     algorithm: "ML-KEM-768",
     key_size_bits: 768,
     purpose: "PQC-capability-summary",
-    evidence_assurance: "declared",
   };
 
   async function submitApprovedAssessment() {
