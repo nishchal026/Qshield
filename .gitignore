@@ -5,3 +5,10 @@ coverage/
 .env.*
 !.env.example
 *.log
+
+# Local data and dev credentials (Phase 2)
+data/
+*.db
+*.db-wal
+*.db-shm
+.qshield/

@@ -1,0 +1,93 @@
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+
+/**
+ * SQLite storage via Node's built-in `node:sqlite` (no native addon to compile). All statements are prepared and
+ * parameterized. Every table is keyed by (tenant_id, org_id, id); repositories always bind the caller's scope.
+ */
+export type Db = DatabaseSync;
+export type Param = SQLInputValue;
+
+const SCOPE = `tenant_id TEXT NOT NULL, org_id TEXT NOT NULL, id TEXT NOT NULL`;
+const DOC = `doc TEXT NOT NULL CHECK (json_valid(doc)), created_at TEXT NOT NULL, updated_at TEXT NOT NULL`;
+
+/** Ordered, append-only migrations. Never edit a released entry; add a new one. */
+const MIGRATIONS: { version: number; sql: string }[] = [
+  {
+    version: 1,
+    sql: `
+CREATE TABLE organizations (${SCOPE}, ${DOC}, PRIMARY KEY (tenant_id, org_id, id));
+CREATE TABLE suppliers (${SCOPE}, ${DOC}, PRIMARY KEY (tenant_id, org_id, id));
+CREATE TABLE product_versions (${SCOPE}, supplier_id TEXT NOT NULL, ${DOC},
+  PRIMARY KEY (tenant_id, org_id, id),
+  FOREIGN KEY (tenant_id, org_id, supplier_id) REFERENCES suppliers (tenant_id, org_id, id));
+CREATE INDEX ix_pv_supplier ON product_versions (tenant_id, org_id, supplier_id);
+CREATE TABLE business_services (${SCOPE}, ${DOC}, PRIMARY KEY (tenant_id, org_id, id));
+CREATE TABLE crypto_assets (${SCOPE}, owner_kind TEXT, owner_id TEXT, ${DOC},
+  PRIMARY KEY (tenant_id, org_id, id), CHECK ((owner_kind IS NULL) = (owner_id IS NULL)));
+CREATE INDEX ix_ca_owner ON crypto_assets (tenant_id, org_id, owner_kind, owner_id);
+CREATE TABLE dependency_edges (${SCOPE},
+  from_kind TEXT NOT NULL, from_id TEXT NOT NULL, to_kind TEXT NOT NULL, to_id TEXT NOT NULL,
+  relation TEXT NOT NULL, ${DOC},
+  PRIMARY KEY (tenant_id, org_id, id),
+  UNIQUE (tenant_id, org_id, from_kind, from_id, to_kind, to_id, relation),
+  CHECK (NOT (from_kind = to_kind AND from_id = to_id)));
+CREATE INDEX ix_edge_from ON dependency_edges (tenant_id, org_id, from_kind, from_id);
+CREATE INDEX ix_edge_to ON dependency_edges (tenant_id, org_id, to_kind, to_id);
+CREATE TABLE evidence (${SCOPE}, subject_kind TEXT NOT NULL, subject_id TEXT NOT NULL, state TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version >= 1), expires_at TEXT, review_by TEXT, ${DOC},
+  PRIMARY KEY (tenant_id, org_id, id));
+CREATE INDEX ix_ev_subject ON evidence (tenant_id, org_id, subject_kind, subject_id);
+CREATE INDEX ix_ev_state ON evidence (tenant_id, org_id, state);
+CREATE TABLE evidence_history (tenant_id TEXT NOT NULL, org_id TEXT NOT NULL, evidence_id TEXT NOT NULL,
+  version INTEGER NOT NULL, change TEXT NOT NULL, from_state TEXT, to_state TEXT NOT NULL, reason TEXT NOT NULL,
+  actor_id TEXT NOT NULL, at TEXT NOT NULL, doc TEXT NOT NULL CHECK (json_valid(doc)),
+  PRIMARY KEY (tenant_id, org_id, evidence_id, version),
+  FOREIGN KEY (tenant_id, org_id, evidence_id) REFERENCES evidence (tenant_id, org_id, id));
+CREATE TRIGGER evidence_history_no_update BEFORE UPDATE ON evidence_history
+  BEGIN SELECT RAISE(ABORT, 'evidence_history is append-only'); END;
+CREATE TRIGGER evidence_history_no_delete BEFORE DELETE ON evidence_history
+  BEGIN SELECT RAISE(ABORT, 'evidence_history is append-only'); END;
+CREATE TRIGGER evidence_no_delete BEFORE DELETE ON evidence
+  BEGIN SELECT RAISE(ABORT, 'evidence cannot be deleted'); END;
+`,
+  },
+];
+
+export function migrate(db: Db): void {
+  db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)');
+  const row = db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number | null } | undefined;
+  const current = row?.v ?? 0;
+  for (const m of MIGRATIONS) {
+    if (m.version <= current) continue;
+    transaction(db, () => {
+      db.exec(m.sql);
+      db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(m.version, new Date().toISOString());
+    });
+  }
+}
+
+/** Opens (creating if needed) and migrates a database. Use ':memory:' for an ephemeral store. */
+export function openDatabase(path: string): Db {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path, { enableForeignKeyConstraints: true });
+  db.exec('PRAGMA busy_timeout = 5000');
+  if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
+  migrate(db);
+  return db;
+}
+
+/** Runs fn atomically (nested calls join the outer transaction). fn must be synchronous. */
+export function transaction<T>(db: Db, fn: () => T): T {
+  if (db.isTransaction) return fn();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const out = fn();
+    db.exec('COMMIT');
+    return out;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}

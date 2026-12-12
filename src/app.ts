@@ -1,20 +1,38 @@
 import cors from 'cors';
-import express, { type Express } from 'express';
+import express, { Router, type Express } from 'express';
+import { ApiKeyAuthenticator, type Authenticator } from './auth/apiKeys.js';
 import { defaultConfig, type AppConfig } from './config.js';
+import { openDatabase, type Db } from './db/database.js';
+import { authenticate } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 import { jsonOnly } from './middleware/jsonOnly.js';
 import { consoleLogger, type Logger } from './middleware/logger.js';
+import { privacyGuard } from './middleware/privacyGuard.js';
 import { requestContext } from './middleware/requestContext.js';
+import { SqliteEvidenceLifecycle } from './repositories/sqliteEvidenceLifecycle.js';
+import { SqliteGraphRepository } from './repositories/sqliteGraphRepository.js';
 import { assessRecord, type RecordAssessor } from './rules/assessRecord.js';
 import { assessRouter } from './routes/assess.js';
 import { healthRouter } from './routes/health.js';
+import { evidenceRouter } from './routes/v1/evidence.js';
+import { graphRouter } from './routes/v1/graph.js';
+import type { EventBus } from './services/boundaries.js';
+import { InMemoryEventBus } from './services/eventBus.js';
 
 export interface AppDeps {
   config?: Partial<AppConfig>;
   logger?: Logger;
   /** Rule implementation; defaults to rules/assessRecord. Swappable without touching routes. */
   assessor?: RecordAssessor;
+  /** SQLite handle; defaults to openDatabase(config.dbPath) (':memory:' unless configured). */
+  db?: Db;
+  /** Resolves bearer tokens to AccessContext. Default has no keys, so every v1 graph/evidence call is denied. */
+  authenticator?: Authenticator;
+  eventBus?: EventBus;
 }
+
+/** Path prefixes of the authenticated v1 graph/evidence API. /health and /api/v1/assess are not included. */
+export const PROTECTED_V1_PATHS = ['/suppliers', '/product-versions', '/business-services', '/crypto-assets', '/graph', '/evidence'];
 
 export function createApp(deps: AppDeps = {}): Express {
   const config = { ...defaultConfig, ...deps.config };
@@ -31,7 +49,7 @@ export function createApp(deps: AppDeps = {}): Express {
   app.use(cors({
     origin: config.corsOrigins.length ? config.corsOrigins : false,
     methods: ['GET', 'POST'],
-    allowedHeaders: ['Content-Type', 'X-Request-Id'],
+    allowedHeaders: ['Content-Type', 'X-Request-Id', 'Authorization'],
     exposedHeaders: ['X-Request-Id'],
   }));
   app.use(jsonOnly);
@@ -41,6 +59,14 @@ export function createApp(deps: AppDeps = {}): Express {
   app.use('/health', healthRouter());
   app.use('/api/v1/assess', assess);
   app.use('/assess', assess); // v0.2 compatibility alias
+
+  const db = deps.db ?? openDatabase(config.dbPath);
+  const events = deps.eventBus ?? new InMemoryEventBus(logger);
+  const v1 = Router();
+  v1.use(PROTECTED_V1_PATHS, authenticate(deps.authenticator ?? new ApiKeyAuthenticator([])), privacyGuard);
+  v1.use(graphRouter(new SqliteGraphRepository(db)));
+  v1.use(evidenceRouter(new SqliteEvidenceLifecycle(db, events)));
+  app.use('/api/v1', v1);
 
   app.use(notFound);
   app.use(errorHandler(logger));

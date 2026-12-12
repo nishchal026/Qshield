@@ -1,0 +1,48 @@
+import request from 'supertest';
+import { ApiKeyAuthenticator, generateToken, hashToken } from '../src/auth/apiKeys.js';
+import type { DomainEvent, Permission } from '../src/contracts/index.js';
+import { openDatabase, type Db } from '../src/db/database.js';
+import { InMemoryEventBus } from '../src/services/eventBus.js';
+import { captureLogger, testApp } from './helpers.js';
+
+type EvidenceUpdateEvent = Extract<DomainEvent, { event_type: 'supplier_evidence_update' }>;
+
+const ALL: Permission[] = ['graph:read', 'graph:write', 'evidence:read', 'evidence:write'];
+
+/** Synthetic principals: two tenants with full graph/evidence rights, a read-only user and a no-graph user. */
+export function v1App(opts: { db?: Db } = {}) {
+  const tokens = { a: generateToken(), b: generateToken(), readonly: generateToken(), none: generateToken(), expired: generateToken() };
+  const entry = (token: string, tenant: string, org: string, principal: string, permissions: Permission[], extra = {}) =>
+    ({ sha256: hashToken(token), tenant_id: tenant, org_id: org, principal_id: principal, principal_type: 'user' as const, permissions, ...extra });
+  const authenticator = new ApiKeyAuthenticator([
+    entry(tokens.a, 't-a', 'org-a', 'user-a', ALL),
+    entry(tokens.b, 't-b', 'org-b', 'user-b', ALL),
+    entry(tokens.readonly, 't-a', 'org-a', 'viewer-a', ['graph:read', 'evidence:read']),
+    entry(tokens.none, 't-a', 'org-a', 'assessor-a', ['assessment:run']),
+    entry(tokens.expired, 't-a', 'org-a', 'old-a', ALL, { expires_at: '2020-01-01T00:00:00Z' }),
+  ]);
+  const db = opts.db ?? openDatabase(':memory:');
+  const logger = captureLogger();
+  const bus = new InMemoryEventBus(logger);
+  const events: EvidenceUpdateEvent[] = [];
+  bus.subscribe('supplier_evidence_update', async (e) => { events.push(e); });
+  const { app } = testApp({ db, authenticator, eventBus: bus, logger });
+  const as = (token: string) => ({
+    get: (path: string) => request(app).get(path).set('Authorization', `Bearer ${token}`),
+    post: (path: string, body: unknown) => request(app).post(path).set('Authorization', `Bearer ${token}`).send(body as object),
+  });
+  return { app, db, bus, events, logger, tokens, A: as(tokens.a), B: as(tokens.b), as };
+}
+
+export const supplier = (id: string, extra = {}) => ({ id, alias: `Supplier ${id}`, ...extra });
+export const service = (id: string) => ({ id, alias: `Service ${id}`, business_impact: { level: 'high' } });
+export const product = (id: string, supplier_id: string) => ({ id, supplier_id, product_alias: `Product ${id}`, version: '1.0' });
+export const edge = (id: string, from: [string, string], to: [string, string], extra = {}) => ({
+  id, from: { kind: from[0], id: from[1] }, to: { kind: to[0], id: to[1] },
+  relation: 'depends_on', dependency: 'mandatory', evidence_state: 'claimed', ...extra,
+});
+export const evidence = (id: string, subject: [string, string], extra = {}) => ({
+  id, subject: { kind: subject[0], id: subject[1] }, kind: 'supplier_attestation', state: 'claimed',
+  source: { type: 'supplier' }, collected_at: '2026-11-01T00:00:00Z', confidence: { level: 'medium' },
+  verification: { status: 'unverified' }, ...extra,
+});

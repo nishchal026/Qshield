@@ -3,9 +3,13 @@ export interface AppConfig {
   port: number;
   corsOrigins: string[];
   bodyLimit: string;
+  /** SQLite file path, or ':memory:'. */
+  dbPath: string;
 }
 
-export const defaultConfig: AppConfig = { host: '127.0.0.1', port: 3000, corsOrigins: [], bodyLimit: '256kb' };
+export const defaultConfig: AppConfig = { host: '127.0.0.1', port: 3000, corsOrigins: [], bodyLimit: '256kb', dbPath: ':memory:' };
+
+export const DEFAULT_DB_PATH = 'data/qshield.db';
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const port = env.PORT ? Number(env.PORT) : defaultConfig.port;
@@ -17,5 +21,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port,
     corsOrigins: (env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean),
     bodyLimit,
+    dbPath: env.QSHIELD_DB_PATH?.trim() || DEFAULT_DB_PATH,
   };
 }
