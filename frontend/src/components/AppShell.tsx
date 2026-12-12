@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { getApiAdapter } from "../api/adapters";
+import { useOrganization } from "../context/OrganizationContext";
 import {
   Activity,
   Bell,
@@ -79,6 +80,7 @@ export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const apiMode = getApiAdapter().mode;
+  const { snapshot } = useOrganization();
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
@@ -89,7 +91,7 @@ export function AppShell() {
           <div className="brand-mark" aria-hidden="true"><ShieldCheck size={20} /></div>
           <div className="brand-copy">
             <strong>QSHIELD</strong>
-            <span>Foray National Bank</span>
+            <span>{snapshot?.organization.name ?? (apiMode === "mock" ? "Foray National Bank" : "Live workspace")}</span>
           </div>
           <button className="icon-button sidebar-close" onClick={() => setMobileOpen(false)} aria-label="Close navigation">
             <X size={18} />
@@ -145,7 +147,7 @@ export function AppShell() {
           <div className="topbar-actions">
             <div className="environment-button" aria-label="Current environment">
               <span className={apiMode === "mock" ? "status-dot" : "status-dot status-dot--pending"} />
-              {apiMode === "mock" ? "Demo Environment" : "Live — no demo fallback"}
+              {apiMode === "mock" ? "Demo Environment" : "Live data — no demo fallback"}
             </div>
             <div className="icon-button" aria-label="Notifications unavailable" title="Notifications are not available in this frontend stage">
               <Bell size={18} />

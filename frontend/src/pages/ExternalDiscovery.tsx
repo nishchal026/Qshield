@@ -52,10 +52,10 @@ export function ExternalDiscovery() {
       />
       <div className="discovery-grid">
         <Card className="scope-card">
-          <div className="card-header"><div><span className="eyebrow">Assessment scope</span><h2>{snapshot.organization.domain}</h2></div><Globe2 size={18} /></div>
+          <div className="card-header"><div><span className="eyebrow">Assessment scope</span><h2>{snapshot.organization.domain ?? "No domain configured"}</h2></div><Globe2 size={18} /></div>
           <div className="scope-details">
             <div><span>Authorization</span><strong>{snapshot.organization.authorized ? "Approved" : "Not approved"}</strong></div>
-            <div><span>Mode</span><strong>{snapshot.organization.assessmentMode.replace(/-/g, " ")}</strong></div>
+            <div><span>Mode</span><strong>{(snapshot.organization.assessmentMode ?? "not configured").replace(/-/g, " ")}</strong></div>
           </div>
           <Button variant="primary" onClick={startDiscovery} disabled={running || !snapshot.organization.authorized || !discoveryPreferenceEnabled}>
             <Radar size={15} />{running ? "Preparing mock results..." : "Run mock discovery"}

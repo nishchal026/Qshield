@@ -23,7 +23,8 @@ export function MigrationBlockers() {
         const product = snapshot.products.find((item) => item.id === task.productId);
         const affectedServices = snapshot.businessServices.filter((service) => service.dependencyIds.some((id) => id === task.productId || id === product?.id));
         const evidence = snapshot.evidence.filter((item) => item.subjectId === task.productId || item.subjectId === task.supplierId);
-        const projectedDelay = task.plannedEnd > snapshot.organization.targetDeadline ? `${Math.max(1, Math.round((new Date(task.plannedEnd).getTime() - new Date(snapshot.organization.targetDeadline).getTime()) / 86400000 / 30))} months beyond target` : "Target remains reachable";
+        const target = snapshot.organization.targetDeadline;
+        const projectedDelay = target === null ? "No target deadline configured" : task.plannedEnd > target ? `${Math.max(1, Math.round((new Date(task.plannedEnd).getTime() - new Date(target).getTime()) / 86400000 / 30))} months beyond target` : "Target remains reachable";
         return (
           <div className="blocker-layout" key={task.id}>
             <Card className="blocker-primary"><div className="card-header"><div><span className="eyebrow">Blocking dependency</span><h2>{task.title}</h2></div><Badge tone="danger">Blocked</Badge></div>

@@ -5,6 +5,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { useOrganization } from "../context/OrganizationContext";
+import { LiveLoadError } from "../components/LiveState";
 
 type Node = { id: string; name: string; type: string; x: number; y: number; detail: string; tier?: number; risk?: string; confidence?: string };
 type Edge = { id: string; source: string; target: string; status: "confirmed" | "inferred"; critical?: boolean };
@@ -21,21 +22,26 @@ export function CryptographicDigitalTwin() {
 
   const graph = useMemo(() => {
     if (!snapshot) return { nodes: [] as Node[], edges: [] as Edge[] };
-    const nodes: Node[] = [{ id: snapshot.organization.id, name: snapshot.organization.name, type: "organization", x: 40, y: 210, detail: snapshot.organization.industry }];
-    snapshot.suppliers.forEach((supplier, index) => nodes.push({ id: supplier.id, name: supplier.name, type: "supplier", x: 220, y: 38 + index * 88, detail: `Tier ${supplier.tier} supplier`, tier: supplier.tier, risk: supplier.readiness, confidence: supplier.evidenceStatus }));
+    // Live mode: structure only. No risk engine exists yet, so every node's risk is "unknown"; only stored edges and
+    // explicit ownership links are drawn (no synthetic organization -> supplier links, no heuristic criticality).
+    const live = snapshot.source === "live";
+    const tierOf = (tier: number | null | undefined) => tier ?? undefined;
+    const nodes: Node[] = [{ id: snapshot.organization.id, name: snapshot.organization.name, type: "organization", x: 40, y: 210, detail: snapshot.organization.industry ?? "Sector not configured" }];
+    snapshot.suppliers.forEach((supplier, index) => nodes.push({ id: supplier.id, name: supplier.name, type: "supplier", x: 220, y: 38 + index * 88, detail: supplier.tier === null ? "Tier unknown" : `Tier ${supplier.tier} supplier`, tier: tierOf(supplier.tier), risk: supplier.readiness, confidence: supplier.evidenceStatus }));
     snapshot.products.forEach((product, index) => {
       const supplier = snapshot.suppliers.find((item) => item.id === product.supplierId);
-      nodes.push({ id: product.id, name: product.name, type: "product", x: 430, y: 38 + index * 112, detail: `${product.category} · PQC ${product.pqcCapable === null ? "unknown" : product.pqcCapable ? "capable" : "not capable"}`, tier: supplier?.tier, risk: supplier?.readiness, confidence: supplier?.evidenceStatus });
+      nodes.push({ id: product.id, name: product.name, type: "product", x: 430, y: 38 + index * 112, detail: `${product.category} · PQC ${product.pqcCapable === null ? "unknown" : product.pqcCapable ? "capable" : "not capable"}`, tier: tierOf(supplier?.tier), risk: supplier?.readiness, confidence: supplier?.evidenceStatus });
     });
     snapshot.assets.forEach((asset, index) => {
       const supplier = snapshot.suppliers.find((item) => item.id === asset.supplierId);
-      nodes.push({ id: asset.id, name: asset.name, type: "asset", x: 640, y: 70 + index * 140, detail: `${asset.algorithm} · ${asset.evidenceStatus}`, tier: supplier?.tier, risk: asset.exposure === "confirmed" ? "blocked" : asset.exposure === "potential" ? "partial" : "unknown", confidence: asset.evidenceStatus });
+      nodes.push({ id: asset.id, name: asset.name, type: "asset", x: 640, y: 70 + index * 140, detail: `${asset.algorithm} · ${asset.evidenceStatus}`, tier: tierOf(supplier?.tier), risk: live ? "unknown" : asset.exposure === "confirmed" ? "blocked" : asset.exposure === "potential" ? "partial" : "unknown", confidence: asset.evidenceStatus });
     });
     (snapshot.applications ?? []).forEach((application, index) => nodes.push({ id: application.id, name: application.name, type: "application", x: 850, y: 50 + index * 150, detail: `${application.owner} · ${application.criticality}`, risk: application.criticality === "critical" ? "blocked" : "partial", confidence: "observed" }));
-    snapshot.businessServices.forEach((service, index) => nodes.push({ id: service.id, name: service.name, type: "service", x: 1040, y: 70 + index * 150, detail: `${service.criticality} · ${service.owner}`, risk: service.criticality === "critical" ? "blocked" : "partial", confidence: "inferred" }));
-    const edges: Edge[] = snapshot.suppliers.map((supplier) => ({ id: `org-${supplier.id}`, source: snapshot.organization.id, target: supplier.id, status: "confirmed" }));
+    snapshot.businessServices.forEach((service, index) => nodes.push({ id: service.id, name: service.name, type: "service", x: 1040, y: 70 + index * 150, detail: `${service.criticality} · ${service.owner ?? "owner unknown"}`, risk: live ? "unknown" : service.criticality === "critical" ? "blocked" : "partial", confidence: live ? "unknown" : "inferred" }));
+    const edges: Edge[] = live ? [] : snapshot.suppliers.map((supplier) => ({ id: `org-${supplier.id}`, source: snapshot.organization.id, target: supplier.id, status: "confirmed" }));
     edges.push(...snapshot.dependencies.map((dependency) => ({ id: dependency.id, source: dependency.sourceId, target: dependency.targetId, status: dependency.status, critical: dependency.critical })));
-    snapshot.assets.forEach((asset) => { if (asset.supplierId) edges.push({ id: `asset-${asset.id}`, source: asset.id, target: asset.supplierId, status: asset.evidenceStatus === "inferred" ? "inferred" : "confirmed", critical: asset.exposure === "confirmed" }); });
+    if (live) snapshot.assets.forEach((asset) => { if (asset.ownerId) edges.push({ id: `owner-${asset.id}`, source: asset.ownerId, target: asset.id, status: "confirmed" }); });
+    else snapshot.assets.forEach((asset) => { if (asset.supplierId) edges.push({ id: `asset-${asset.id}`, source: asset.id, target: asset.supplierId, status: asset.evidenceStatus === "inferred" ? "inferred" : "confirmed", critical: asset.exposure === "confirmed" }); });
     (snapshot.applications ?? []).forEach((application) => {
       application.productIds.forEach((id) => edges.push({ id: `app-product-${id}-${application.id}`, source: application.id, target: id, status: "confirmed", critical: application.criticality === "critical" }));
       application.assetIds.forEach((id) => edges.push({ id: `app-asset-${id}-${application.id}`, source: application.id, target: id, status: "inferred", critical: application.criticality === "critical" }));
@@ -69,13 +75,15 @@ export function CryptographicDigitalTwin() {
   function wheel(event: WheelEvent<HTMLDivElement>) { event.preventDefault(); setScale((value) => Math.min(1.8, Math.max(.55, value - event.deltaY * .001))); }
   function resetView() { setScale(1); setPan({ x: 0, y: 0 }); setSelected(null); }
   if (loading) return <div className="page"><PageHeader title="Cryptographic Digital Twin" /><Card className="state-card"><div className="skeleton" /></Card></div>;
-  if (error) return <div className="page"><PageHeader title="Cryptographic Digital Twin" /><Card className="state-card"><h2>Unable to load dependency graph</h2><p>{error}</p></Card></div>;
+  if (error) return <LiveLoadError title="Cryptographic Digital Twin" error={error} />;
   if (!snapshot) return <div className="page"><PageHeader title="Cryptographic Digital Twin" /><Card className="state-card"><h2>No graph data</h2><p>Complete organization onboarding to build the digital twin.</p></Card></div>;
   const selectedNode = selected ? graph.nodes.find((node) => node.id === selected) : null;
+  const live = snapshot.source === "live";
 
   return (
     <div className="page graph-page">
-      <PageHeader title="Cryptographic Digital Twin" description="Fictional multi-tier supply-chain dependency graph" actions={<><Badge tone={mode === "mock" ? "warning" : "neutral"}>{mode === "mock" ? "Mock graph" : "Live integration pending"}</Badge><Button onClick={() => { window.location.href = `/simulation?supplier=${selectedNode?.type === "supplier" ? selectedNode.id : "sup-helix"}`; }}>Impact Simulation</Button></>} />
+      <PageHeader title="Cryptographic Digital Twin" description={live ? "Live dependency graph from registered records: structure and evidence state only, no risk computed" : "Fictional multi-tier supply-chain dependency graph"} actions={<><Badge tone={mode === "mock" ? "warning" : "success"}>{mode === "mock" ? "Mock graph" : "Live graph"}</Badge>{!live && <Button onClick={() => { window.location.href = `/simulation?supplier=${selectedNode?.type === "supplier" ? selectedNode.id : "sup-helix"}`; }}>Impact Simulation</Button>}</>} />
+      {live && <p className="live-note">Edges are the stored dependency edges plus explicit crypto-asset ownership. Edges whose evidence is weaker than confirmed are drawn dashed. Risk propagation and blast radius are not available yet (planned roadmap phase 04).{snapshot.dependencies.length === 0 ? " No dependency edges are registered yet." : ""}</p>}
       <div className="graph-toolbar">
         <select value={tier} onChange={(event) => setTier(event.target.value)}><option value="all">All tiers</option><option value="1">Tier 1</option><option value="2">Tier 2</option><option value="3">Tier 3</option></select>
         <select value={risk} onChange={(event) => setRisk(event.target.value)}><option value="all">All risk</option><option value="blocked">Blocked</option><option value="partial">Partial</option><option value="unknown">Unknown</option><option value="ready">Ready</option></select>
@@ -86,7 +94,7 @@ export function CryptographicDigitalTwin() {
         <div className="graph-canvas" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={() => setDrag(null)} onPointerLeave={() => setDrag(null)} onWheel={wheel}>
           <div className="graph-world" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})` }}>
             <svg className="graph-lines" width="1160" height="600" viewBox="0 0 1160 600">
-              {visibleEdges.map((edge) => { const source = graph.nodes.find((node) => node.id === edge.source); const target = graph.nodes.find((node) => node.id === edge.target); if (!source || !target) return null; const critical = edge.critical || edge.id === "dep-3" || edge.id === "dep-4"; const dimmed = selected && !highlighted.upstream.has(source.id) && !highlighted.downstream.has(target.id); return <line key={edge.id} x1={source.x + 132} y1={source.y + 32} x2={target.x} y2={target.y + 32} className={`${edge.status === "inferred" ? "edge-inferred" : "edge-confirmed"} ${critical ? "edge-critical" : ""} ${dimmed ? "edge-dimmed" : ""}`} />; })}
+              {visibleEdges.map((edge) => { const source = graph.nodes.find((node) => node.id === edge.source); const target = graph.nodes.find((node) => node.id === edge.target); if (!source || !target) return null; const critical = edge.critical || (!live && (edge.id === "dep-3" || edge.id === "dep-4")); const dimmed = selected && !highlighted.upstream.has(source.id) && !highlighted.downstream.has(target.id); return <line key={edge.id} x1={source.x + 132} y1={source.y + 32} x2={target.x} y2={target.y + 32} className={`${edge.status === "inferred" ? "edge-inferred" : "edge-confirmed"} ${critical ? "edge-critical" : ""} ${dimmed ? "edge-dimmed" : ""}`} />; })}
             </svg>
             {nodes.map((node) => <button key={node.id} className={`graph-node graph-node--${node.type} ${selected === node.id ? "graph-node--selected" : ""} ${selected && highlighted.upstream.has(node.id) ? "graph-node--upstream" : ""} ${selected && highlighted.downstream.has(node.id) ? "graph-node--downstream" : ""}`} style={{ left: node.x, top: node.y }} onClick={() => setSelected(node.id)}><span>{node.type}</span><strong>{node.name}</strong><small>{node.detail}</small></button>)}
           </div>

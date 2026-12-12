@@ -5,6 +5,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { useOrganization } from "../context/OrganizationContext";
+import { budgetInMajorUnits } from "../api/liveMapping";
 
 const reportOptions = [
   "Executive quantum readiness",
@@ -23,12 +24,14 @@ export function Reports() {
 
   function download(format: "json" | "csv") {
     if (!snapshot) return;
-    const deadlineFeasibility = snapshot.projectedCompletion === null
+    const target = snapshot.organization.targetDeadline;
+    const budgetUsd = budgetInMajorUnits(snapshot.organization.budget, "USD");
+    const deadlineFeasibility = snapshot.projectedCompletion === null || target === null
       ? "unknown"
-      : snapshot.projectedCompletion <= snapshot.organization.targetDeadline ? "feasible" : "infeasible";
-    const budgetFeasibility = snapshot.projectedCostUsd === null
+      : snapshot.projectedCompletion <= target ? "feasible" : "infeasible";
+    const budgetFeasibility = snapshot.projectedCostUsd === null || budgetUsd === null
       ? "unknown"
-      : snapshot.projectedCostUsd <= snapshot.organization.budgetUsd ? "feasible" : "infeasible";
+      : snapshot.projectedCostUsd <= budgetUsd ? "feasible" : "infeasible";
     const content = format === "json"
       ? JSON.stringify({ report: selected, demonstration: true, assumptions: ["Fictional Foray National Bank data", "December 2028 target", "June 2030 HSM blocker"], snapshot }, null, 2)
       : [
@@ -48,12 +51,14 @@ export function Reports() {
   if (error) return <div className="page"><PageHeader title="Reports & Audit History" /><Card className="state-card"><h2>Unable to prepare reports</h2><p>{error}</p></Card></div>;
   if (!snapshot) return <div className="page"><PageHeader title="Reports & Audit History" /><Card className="state-card"><h2>No report data</h2><p>Organization assessment data is unavailable.</p></Card></div>;
 
-  const deadlineFeasible = snapshot.projectedCompletion === null
+  const targetDeadline = snapshot.organization.targetDeadline;
+  const budgetUsd = budgetInMajorUnits(snapshot.organization.budget, "USD");
+  const deadlineFeasible = snapshot.projectedCompletion === null || targetDeadline === null
     ? null
-    : snapshot.projectedCompletion <= snapshot.organization.targetDeadline;
-  const budgetFeasible = snapshot.projectedCostUsd === null
+    : snapshot.projectedCompletion <= targetDeadline;
+  const budgetFeasible = snapshot.projectedCostUsd === null || budgetUsd === null
     ? null
-    : snapshot.projectedCostUsd <= snapshot.organization.budgetUsd;
+    : snapshot.projectedCostUsd <= budgetUsd;
 
   return (
     <div className="page reports-page">

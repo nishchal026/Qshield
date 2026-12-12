@@ -7,7 +7,7 @@ import { transaction, type Db } from '../db/database.js';
 import { ApiError } from '../middleware/errors.js';
 import type { Logger } from '../middleware/logger.js';
 import type { EventBus, EvidenceLifecycle } from '../services/boundaries.js';
-import { getDoc, missingIds, nodeExists, nowIso, paged, scope, type Page, type Paged } from './common.js';
+import { countRows, getDoc, missingIds, nodeExists, nowIso, paged, scope, type Page, type Paged } from './common.js';
 
 /**
  * Explicit evidence state machine. `stale` and `contradictory` are system-derived (expiry / contradiction) and
@@ -151,6 +151,10 @@ export class SqliteEvidenceLifecycle implements EvidenceLifecycle {
       const data = JSON.parse(r.doc) as EvidenceRecord;
       return { data, meta: { version: r.version, expired: isExpired(data, now) } };
     }), page);
+  }
+
+  count(ctx: AccessContext): number {
+    return countRows(this.db, 'evidence', ctx);
   }
 
   history(ctx: AccessContext, id: string): HistoryEntry[] | undefined {

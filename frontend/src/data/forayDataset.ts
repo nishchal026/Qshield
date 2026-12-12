@@ -7,7 +7,7 @@ export const forayDataset: OrganizationSnapshot = {
     domain: "foray.example",
     industry: "Banking",
     authorized: true,
-    budgetUsd: 18_500_000,
+    budget: { amountMinor: 1_850_000_000, currency: "USD" }, // USD 18.5M (fictional), in cents
     targetDeadline: "2028-12-31",
     assessmentMode: "full-graph",
   },
@@ -74,6 +74,7 @@ export const forayDataset: OrganizationSnapshot = {
     "Reconcile the contradictory Helix HSM capability claim.",
   ],
   dataStatus: "available",
+  source: "demo",
   evidenceRequests: [
     { id: "req-hsm-cbom", supplierId: "sup-helix", enterpriseId: "org-foray", title: "PQC firmware CBOM", evidenceType: "CBOM summary", status: "pending", dueAt: "2026-12-31", createdAt: "2026-10-16", approvedSharing: false, fictional: true },
     { id: "req-nimbus-pqc", supplierId: "sup-nimbus", enterpriseId: "org-foray", title: "Migration commitment evidence", evidenceType: "Supplier commitment", status: "completed", dueAt: "2026-10-31", createdAt: "2026-09-18", responseSummary: "Fictional approved PQC migration commitment.", approvedSharing: true, fictional: true },

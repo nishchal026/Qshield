@@ -197,8 +197,10 @@ that produced it. Bump the version on any change that can alter a classification
 `BF` stays unidentified). It is a legacy cipher with a 64-bit block, exposed to birthday-bound attacks on long-lived
 keys (Sweet32, CVE-2016-6329), and not a NIST-approved block cipher: classification `vulnerable`, security basis
 `classically_weak`, at any key length. It was previously `not_assessed` (unknown algorithm). Stored assessments are
-not rewritten: CBOM ingestions keep the result and ruleset version they were produced with, and the risk engine
-flags a `reassessment` when the current ruleset would assess a stored entry differently.
+not rewritten: CBOM ingestions keep the result and ruleset version they were produced with. Nothing yet detects that
+the current ruleset would assess a stored entry differently: automatic reassessment (`Reassessor`) is not implemented
+and is planned for roadmap phase 07. (Phase 01 only invalidates a stored crypto-asset `quantum_risk`/`confidence` when
+its facts are edited through `PATCH /crypto-assets/:id`.)
 
 ## Limitations
 

@@ -71,16 +71,51 @@ CREATE TRIGGER cbom_ingestions_no_delete BEFORE DELETE ON cbom_ingestions
   BEGIN SELECT RAISE(ABORT, 'cbom_ingestions is append-only'); END;
 `,
   },
+  {
+    // Phase 01 (additive): organization migration constraints and an optimistic-concurrency revision. The contract
+    // document in `doc` stays the source of truth; these columns mirror it for lookups and enforce storage-level
+    // invariants (non-negative integer minor units, supported currency, budget amount and currency set together,
+    // YYYY-MM-DD deadline). Existing organizations keep NULL constraints: nothing is defaulted or fabricated.
+    // Manual rollback (SQLite >= 3.35): DROP TRIGGER organizations_budget_pair_insert;
+    //   DROP TRIGGER organizations_budget_pair_update; ALTER TABLE organizations DROP COLUMN migration_deadline;
+    //   ALTER TABLE organizations DROP COLUMN migration_budget_currency;
+    //   ALTER TABLE organizations DROP COLUMN migration_budget_minor; ALTER TABLE organizations DROP COLUMN revision;
+    //   DELETE FROM schema_migrations WHERE version = 3. (Budget/deadline stay inside `doc`; strip them first if the
+    //   older build must not see them.)
+    version: 3,
+    sql: `
+ALTER TABLE organizations ADD COLUMN revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1);
+ALTER TABLE organizations ADD COLUMN migration_budget_minor INTEGER
+  CHECK (migration_budget_minor IS NULL OR (typeof(migration_budget_minor) = 'integer' AND migration_budget_minor >= 0));
+ALTER TABLE organizations ADD COLUMN migration_budget_currency TEXT
+  CHECK (migration_budget_currency IS NULL OR migration_budget_currency IN ('INR', 'USD', 'EUR', 'GBP'));
+ALTER TABLE organizations ADD COLUMN migration_deadline TEXT
+  CHECK (migration_deadline IS NULL OR migration_deadline GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]');
+CREATE TRIGGER organizations_budget_pair_insert BEFORE INSERT ON organizations
+  WHEN (NEW.migration_budget_minor IS NULL) <> (NEW.migration_budget_currency IS NULL)
+  BEGIN SELECT RAISE(ABORT, 'migration budget amount and currency must be set together'); END;
+CREATE TRIGGER organizations_budget_pair_update BEFORE UPDATE ON organizations
+  WHEN (NEW.migration_budget_minor IS NULL) <> (NEW.migration_budget_currency IS NULL)
+  BEGIN SELECT RAISE(ABORT, 'migration budget amount and currency must be set together'); END;
+`,
+  },
 ];
 
-export function migrate(db: Db): void {
+/** Highest schema version this build knows. */
+export const LATEST_SCHEMA_VERSION = MIGRATIONS.at(-1)?.version ?? 0;
+
+/**
+ * Applies pending migrations in order, each in its own transaction. `upTo` stops at an older version; it exists so
+ * tests can build a database exactly as an earlier release left it.
+ */
+export function migrate(db: Db, upTo = LATEST_SCHEMA_VERSION): void {
   db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)');
   const row = db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number | null } | undefined;
   const current = row?.v ?? 0;
-  const latest = MIGRATIONS.at(-1)?.version ?? 0;
+  const latest = LATEST_SCHEMA_VERSION;
   if (current > latest) throw new Error(`Database schema v${current} is newer than this build (v${latest}); refusing to start.`);
   for (const m of MIGRATIONS) {
-    if (m.version <= current) continue;
+    if (m.version <= current || m.version > upTo) continue;
     transaction(db, () => {
       db.exec(m.sql);
       db.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)').run(m.version, new Date().toISOString());

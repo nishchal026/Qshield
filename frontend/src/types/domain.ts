@@ -11,24 +11,39 @@ export type EvidenceStatus =
 export type AssessmentMode = "inventory-only" | "authorized-discovery" | "full-graph";
 export type Readiness = "ready" | "partial" | "blocked" | "unknown";
 
+/** Supported budget currencies (backend contract 1.3). Amounts are integer minor units: paise for INR, cents for USD/EUR, pence for GBP. */
+export type CurrencyCode = "INR" | "USD" | "EUR" | "GBP";
+
+export interface MigrationBudget {
+  amountMinor: number;
+  currency: CurrencyCode;
+}
+
+/**
+ * Presentation model of the organization. `null` means "not configured / not known": it is never replaced with a
+ * default. In live mode domain, authorization and assessment mode are not stored by the backend yet (always null).
+ */
 export interface Organization {
   id: string;
   name: string;
-  domain: string;
-  industry: string;
-  authorized: boolean;
-  budgetUsd: number;
-  targetDeadline: string;
-  assessmentMode: AssessmentMode;
+  domain: string | null;
+  industry: string | null;
+  authorized: boolean | null;
+  budget: MigrationBudget | null;
+  /** ISO calendar date (YYYY-MM-DD). */
+  targetDeadline: string | null;
+  assessmentMode: AssessmentMode | null;
 }
 
 export interface Supplier {
   id: string;
   name: string;
-  tier: 1 | 2 | 3;
-  fictional: true;
+  /** Tier relative to the organization (1 = direct); null when unknown. */
+  tier: number | null;
+  /** True only for the bundled demo dataset. */
+  fictional: boolean;
   readiness: Readiness;
-  relationshipStatus: "active" | "pilot" | "review";
+  relationshipStatus: "active" | "pilot" | "review" | "unknown";
   domain?: string;
   evidenceStatus: EvidenceStatus;
 }
@@ -37,24 +52,28 @@ export interface Product {
   id: string;
   name: string;
   supplierId: string;
-  category: "application" | "firmware" | "hardware" | "library" | "service";
+  category: "application" | "firmware" | "hardware" | "library" | "service" | "unknown";
   pqcCapable: boolean | null;
   targetAvailability?: string;
+  version?: string;
 }
 
 export interface CryptographicAsset {
   id: string;
   name: string;
   algorithm: string;
-  assetType: "tls" | "certificate" | "key" | "library" | "signature" | "protocol";
+  assetType: "tls" | "certificate" | "key" | "library" | "signature" | "protocol" | "unknown";
   evidenceStatus: EvidenceStatus;
-  ownerId: string;
+  ownerId: string | null;
   expiresAt?: string;
   purpose?: string;
   keySize?: number;
   supplierId?: string;
   productVersion?: string;
   exposure?: "confirmed" | "potential" | "unknown";
+  curve?: string;
+  /** Recorded quantum-risk level, when one was recorded for these exact facts (live mode). */
+  quantumRiskLevel?: "critical" | "high" | "medium" | "low" | "none" | "unknown";
 }
 
 export interface DiscoveryFinding {
@@ -75,31 +94,35 @@ export interface Evidence {
   subjectId: string;
   subjectType: "organization" | "supplier" | "product" | "asset" | "service";
   status: EvidenceStatus;
-  source: "CBOM" | "CryptoDrishti" | "authorized TLS" | "supplier claim" | "DNST/CT" | "unknown";
+  source: "CBOM" | "CryptoDrishti" | "authorized TLS" | "supplier claim" | "DNST/CT" | "questionnaire" | "document" | "manual entry" | "external discovery" | "passport" | "Qshield inference" | "unknown";
   summary: string;
   observedAt?: string;
   expiresAt?: string;
-  fictional: true;
+  fictional: boolean;
+  /** Live mode: the record expired or passed its review date. */
+  expired?: boolean;
 }
 
 export interface BusinessService {
   id: string;
   name: string;
-  criticality: "critical" | "high" | "medium" | "low";
-  owner: string;
+  criticality: "critical" | "high" | "medium" | "low" | "unknown";
+  owner: string | null;
   dependencyIds: string[];
-  impactIfDelayed: string;
+  impactIfDelayed: string | null;
 }
 
 export interface DependencyEdge {
   id: string;
   sourceId: string;
   targetId: string;
-  sourceType: "supplier" | "product" | "asset" | "service";
-  targetType: "supplier" | "product" | "asset" | "service";
+  sourceType: "organization" | "supplier" | "product" | "asset" | "service";
+  targetType: "organization" | "supplier" | "product" | "asset" | "service";
+  /** "confirmed" only when the edge evidence is confirmed or verified; everything weaker is drawn as inferred. */
   status: "confirmed" | "inferred";
   critical: boolean;
   label: string;
+  evidenceStatus?: EvidenceStatus;
 }
 
 export interface MigrationTask {
@@ -190,6 +213,10 @@ export interface OrganizationSnapshot {
   projectedCostUsd: number | null;
   priorityActions: string[];
   dataStatus: "available" | "empty" | "unsupported";
+  /** "demo" = bundled fictional dataset (mock mode); "live" = mapped from GET /api/v1/organization/snapshot. */
+  source: "demo" | "live";
+  /** Live mode only: provenance, limits and analytics availability of the backend snapshot. */
+  live?: LiveSnapshotMeta;
   discoveryFindings?: DiscoveryFinding[];
   applications?: Application[];
   evidenceRequests?: EvidenceRequest[];
@@ -243,4 +270,44 @@ export interface ActionTask {
   link: string;
   sourceEventId?: string;
   fictional: true;
+}
+
+export type LiveCollectionName = "suppliers" | "productVersions" | "businessServices" | "cryptoAssets" | "dependencyEdges" | "evidence" | "cbomIngestions";
+
+export interface LiveCollectionInfo {
+  returned: number;
+  total: number;
+  truncated: boolean;
+}
+
+/** An analytic the backend does not compute yet; shown as unavailable, never as zero or "ready". */
+export interface UnavailableAnalytic {
+  key: string;
+  label: string;
+  plannedPhase: string;
+}
+
+export interface LiveCbomIngestion {
+  ingestionId: string;
+  supplierId: string;
+  receivedAt: string;
+  rulesetVersion: string;
+  assessed: number;
+  insufficientData: number;
+  notAssessed: number;
+  unparsed: number;
+}
+
+export interface LiveSnapshotMeta {
+  generatedAt: string;
+  /** False until the organization profile exists in the backend. */
+  organizationProvisioned: boolean;
+  /** Optimistic-concurrency revision of the organization profile. */
+  revision: number | null;
+  evidenceAccess: "granted" | "not_permitted";
+  /** null where the caller lacks permission to see the collection (its size is not disclosed). */
+  collections: Record<LiveCollectionName, LiveCollectionInfo | null>;
+  maxItemsPerCollection: number;
+  unavailableAnalytics: UnavailableAnalytic[];
+  cbomIngestions: LiveCbomIngestion[];
 }

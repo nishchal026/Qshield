@@ -2,6 +2,9 @@ import { forayDataset } from "../data/forayDataset";
 import type { Organization, OrganizationSnapshot } from "../types/domain";
 import type { ApiResult, AssessmentRequest, AssessmentResponse, BlastRadiusResult, CriticalPathResult, QshieldApiAdapter, RiskAssessment, SimulationResult, SimulationScenario } from "./types";
 import { calculateImpact } from "../simulation/impactEngine";
+import { createLiveSupplier, fetchLiveSnapshot, saveLiveOrganization, updateLiveSupplier } from "./liveApi";
+import { normalizeDemoOrganization } from "./demoOrganization";
+import { API_BASE_URL } from "./config";
 
 const receivedAt = () => new Date().toISOString();
 
@@ -28,16 +31,20 @@ export const mockAdapter: QshieldApiAdapter = {
     if (savedSnapshot) {
       try { Object.assign(data, JSON.parse(savedSnapshot) as OrganizationSnapshot); } catch { /* keep fixture */ }
     }
+    // A locally saved snapshot may predate contract 1.3; re-normalize the organization and keep the demo marker.
+    data.organization = normalizeDemoOrganization(data.organization, forayDataset.organization);
     const saved = localStorage.getItem("qshield:onboarding");
     if (saved) {
-      try { data.organization = { ...data.organization, ...JSON.parse(saved) as Organization }; } catch { /* keep fixture */ }
+      try { data.organization = normalizeDemoOrganization(JSON.parse(saved), data.organization); } catch { /* keep fixture */ }
     }
+    data.source = "demo";
+    delete data.live;
     return { data, mode: "mock", stale: false, receivedAt: receivedAt() };
   },
   async saveOrganizationOnboarding(organization: Organization) {
     await Promise.resolve();
     localStorage.setItem("qshield:onboarding", JSON.stringify(organization));
-    return { data: organization, mode: "mock", stale: false, receivedAt: receivedAt() };
+    return { data: organization, mode: "mock", stale: false, receivedAt: receivedAt(), revision: null };
   },
   async saveOrganizationSnapshot(snapshot: OrganizationSnapshot) {
     await Promise.resolve();
@@ -104,10 +111,7 @@ export const mockAdapter: QshieldApiAdapter = {
   },
 };
 
-const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL;
-export const API_BASE_URL = typeof configuredApiBaseUrl === "string" && configuredApiBaseUrl.trim()
-  ? configuredApiBaseUrl.replace(/\/$/, "")
-  : "http://localhost:3000";
+export { API_BASE_URL } from "./config";
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/;
 const ASSURANCE_VALUES = new Set(["capability", "declared", "used", "observed"]);
@@ -223,14 +227,21 @@ export const realAdapter: QshieldApiAdapter = {
     if (!isHealthResponse(data)) throw new Error("Health response has an invalid shape.");
     return { data, mode: "real", stale: false, receivedAt: receivedAt() };
   },
+  // Live organization data: GET /api/v1/organization/snapshot, mapped by api/liveMapping. No demo fallback.
   async getOrganizationSnapshot() {
-    throw new Error("Live organization snapshot integration is pending. Demo data is not available in live mode.");
+    return { data: await fetchLiveSnapshot(), mode: "real", stale: false, receivedAt: receivedAt() };
   },
-  async saveOrganizationOnboarding(organization: Organization) {
-    throw new Error("Live organization onboarding integration is pending.");
+  async saveOrganizationOnboarding(organization: Organization, options = {}) {
+    const saved = await saveLiveOrganization(organization, options.expectedRevision ?? null);
+    return { data: saved.organization, mode: "real", stale: false, receivedAt: receivedAt(), revision: saved.revision };
   },
-  async saveOrganizationSnapshot(snapshot: OrganizationSnapshot) {
-    throw new Error("Live organization snapshot integration is pending.");
+  // No saveOrganizationSnapshot: the backend deliberately has no unrestricted bulk replacement. Live edits go through
+  // individually validated resource operations (organization PATCH, supplier PATCH/POST).
+  async updateSupplier(supplier) {
+    return { data: await updateLiveSupplier(supplier), mode: "real", stale: false, receivedAt: receivedAt() };
+  },
+  async createSupplier(supplier) {
+    return { data: await createLiveSupplier(supplier), mode: "real", stale: false, receivedAt: receivedAt() };
   },
   async assessRecords(request: AssessmentRequest) {
     const sanitized = sanitizeAssessmentRequest(request);

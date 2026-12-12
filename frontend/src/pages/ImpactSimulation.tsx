@@ -8,6 +8,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { useOrganization } from "../context/OrganizationContext";
+import { budgetInMajorUnits } from "../api/liveMapping";
 
 function formatUsd(value: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(value);
@@ -72,8 +73,9 @@ export function ImpactSimulation() {
     setSimulationError(null);
     setForm((current) => ({
       ...current,
-      budgetUsd: snapshot.organization.budgetUsd,
-      deadline: snapshot.organization.targetDeadline,
+      // Demo heuristic works in USD only; no currency conversion is attempted.
+      budgetUsd: budgetInMajorUnits(snapshot.organization.budget, "USD") ?? current.budgetUsd,
+      deadline: snapshot.organization.targetDeadline ?? current.deadline,
       supplierId: params.get("supplier") && snapshot.suppliers.some((supplier) => supplier.id === params.get("supplier")) ? params.get("supplier")! : "sup-helix",
     }));
   }, [snapshot, params]);
@@ -123,7 +125,7 @@ export function ImpactSimulation() {
   }
   function resetScenario() {
     simulationRunId.current += 1;
-    setForm({ id: "scenario-current", name: "Helix accelerated upgrade", supplierId: "sup-helix", action: "accelerate", delayMonths: 0, budgetUsd: snapshot?.organization.budgetUsd ?? 18_500_000, deadline: snapshot?.organization.targetDeadline ?? "2028-12-31", assumptions: ["Supplier availability remains conditional.", "No application compatibility rework is assumed.", "Replacement qualification is not confirmed."] });
+    setForm({ id: "scenario-current", name: "Helix accelerated upgrade", supplierId: "sup-helix", action: "accelerate", delayMonths: 0, budgetUsd: budgetInMajorUnits(snapshot?.organization.budget ?? null, "USD") ?? 18_500_000, deadline: snapshot?.organization.targetDeadline ?? "2028-12-31", assumptions: ["Supplier availability remains conditional.", "No application compatibility rework is assumed.", "Replacement qualification is not confirmed."] });
     setResult(null); setRunning(false); setApplied(false); setSimulationError(null);
   }
   function loadScenario(scenario: SimulationScenario) { simulationRunId.current += 1; setForm(scenario); setResult(null); setRunning(false); setApplied(false); setSimulationError(null); }

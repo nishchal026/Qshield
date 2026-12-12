@@ -28,8 +28,8 @@ describe('SQLite persistence', () => {
 
     const db = openDatabase(file);
     migrate(db); // idempotent
-    // One row per migration (v1 base schema, v2 cbom_ingestions); re-running applies nothing new.
-    expect((db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get() as { n: number }).n).toBe(2);
+    // One row per migration (v1 base schema, v2 cbom_ingestions, v3 organization constraints); re-running applies nothing new.
+    expect((db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get() as { n: number }).n).toBe(3);
     const second = v1App({ db });
     expect((await second.A.get('/api/v1/suppliers')).body.data.map((s: { id: string }) => s.id)).toEqual(['s1', 's2']);
     expect((await second.A.get('/api/v1/graph/edges')).body.data[0].id).toBe('e1');

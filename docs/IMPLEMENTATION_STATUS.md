@@ -1,6 +1,7 @@
-# QShield V2 — Implementation Status (Phase 00 baseline)
+# QShield V2 — Implementation Status (after Phase 01)
 
-Baseline: branch `development/qshield-v2` at `065e9d1` plus the Phase 00 fixes in `docs/BASELINE_VALIDATION.md`.
+Baseline: branch `development/qshield-v2` at `065e9d1` plus the Phase 00 fixes in `docs/BASELINE_VALIDATION.md`, plus
+Phase 01 "Live Organization and Data Foundation" (uncommitted at the time of writing; see `docs/PHASE_01_REPORT.md`).
 Status comes from reading the source and from tests and smoke checks actually run on 2026-12-12. A UI page or an
 interface on its own is **not** counted as a working feature.
 
@@ -8,7 +9,7 @@ interface on its own is **not** counted as a working feature.
 
 | Status | Meaning |
 |---|---|
-| **Implemented and tested** | Working code with automated tests that ran and passed in Phase 00 |
+| **Implemented and tested** | Working code with automated tests that ran and passed (Phase 00 or Phase 01) |
 | **Implemented, unverified** | Working code without automated tests (may have been smoke-checked by hand) |
 | **Partial** | Some of the feature works; important parts are missing |
 | **Mock / synthetic** | Uses fictional data or heuristics only, labelled as demo; no real calculation |
@@ -26,33 +27,35 @@ interface on its own is **not** counted as a working feature.
 | Evidence lifecycle | Implemented and tested |
 | Event bus | Implemented and tested (in-memory, no subscribers) |
 | Cryptographic assessment engine | Implemented and tested |
+| Organization profile + migration budget/deadline, read-only organization snapshot, registry updates (Phase 01) | Implemented and tested |
 | CBOM ingestion (browser parse → sanitized → server assess/store) | Implemented and tested |
 | Supplier readiness, risk propagation, critical path, Impact Simulation, optimization | **Not implemented** in the backend; frontend shows **mock** versions |
 | Quantum Passport sign/verify/revoke | Not implemented (frontend mock) |
 | Supplier invitations, evidence requests and grants, consent | Not implemented (contracts only) |
 | External discovery | Not implemented (frontend mock) |
 | Continuous reassessment, threat advisories | Not implemented |
-| Frontend live mode beyond `/assess` and CBOM | Not implemented (live snapshot throws "pending") |
+| Frontend live mode | **Partial (Phase 01)**: Overview, Onboarding, Inventory, Suppliers, Digital Twin and CBOM use live data; analytics pages show "not available in live mode" |
 
 ## Feature matrix — backend
 
 | Feature | Status | Source | Endpoints | Frontend integration | Tests | Known limitations | Remaining work | Depends on |
 |---|---|---|---|---|---|---|---|---|
-| Health check | Implemented and tested | `src/routes/health.ts` | `GET /health` | Live adapter `getHealth` (not shown on any page) | `tests/health.test.ts` (3) | Returns `contract_version` 1.2.0; `docs/API_V1.md` still says 1.0.0 | Fix the doc | — |
-| Request pipeline (request id, security headers, CORS allowlist, JSON-only, body limit, safe errors) | Implemented and tested | `src/app.ts`, `src/middleware/{requestContext,jsonOnly,errors,logger}.ts` | all | n/a | `assess.test.ts`, `health.test.ts`, `auth.test.ts` | CORS allows only `GET, POST` (no PUT/PATCH/DELETE yet) | Extend methods when update/delete endpoints arrive | — |
-| Sanitized assessment API | Implemented and tested | `src/routes/assess.ts`, `src/services/assessmentService.ts`, `src/contracts/assessment.ts` | `POST /api/v1/assess`, `POST /assess` (v0.2 alias) | `realAdapter.assessRecords` (used by Quantum Passport page in live mode); mock returns `not_assessed` | `assess.test.ts` (45) | **Unauthenticated** by design; stateless; 1..1000 records | Optional `assessment:run` auth (breaking, needs team agreement) | Crypto engine |
+| Health check | Implemented and tested | `src/routes/health.ts` | `GET /health` | Live adapter `getHealth` (not shown on any page) | `tests/health.test.ts` (3) | Returns `contract_version` 1.3.0 (doc fixed in Phase 01) | — | — |
+| Request pipeline (request id, security headers, CORS allowlist, JSON-only, body limit, safe errors) | Implemented and tested | `src/app.ts`, `src/middleware/{requestContext,jsonOnly,errors,logger}.ts` | all | n/a | `assess.test.ts`, `health.test.ts`, `auth.test.ts` | CORS allows `GET, POST, PATCH` (PATCH added in Phase 01; no PUT/DELETE) | — | — |
+| Sanitized assessment API | Implemented and tested | `src/routes/assess.ts`, `src/services/assessmentService.ts`, `src/contracts/assessment.ts` | `POST /api/v1/assess`, `POST /assess` (v0.2 alias) | `realAdapter.assessRecords` (Quantum Passport page, demo mode only since Phase 01 gates that route in live mode); mock returns `not_assessed` | `assess.test.ts` (45) | **Unauthenticated** by design; stateless; 1..1000 records | Optional `assessment:run` auth (breaking, needs team agreement) | Crypto engine |
 | Cryptographic assessment engine (classification, security basis, hybrids, conflicts, evidence assurance, priority, explanations, NIST lifecycle) | Implemented and tested | `src/rules/assessRecord.ts`, `src/rules/crypto/{catalog,engine}.ts` | via `/assess` and CBOM ingestion | Results shown on CBOM page (live) | `cryptoEngine.test.ts` (222) | One record at a time; no cross-record conflict detection; LMS/XMSS parameter sets not validated; static dated lifecycle (`STANDARDS_STATUS_AS_OF` 2026-12-12); `security_basis` not on the wire | Cross-record and component-level aggregation; expose `security_basis` additively | — |
 | Local-dev API key authentication | Implemented and tested | `src/auth/apiKeys.ts`, `src/middleware/auth.ts`, `scripts/create-api-key.ts` | all protected v1 paths | CBOM page: key entered and kept in memory, or Vite dev auth proxy | `auth.test.ts` (15) | Dev-only; refused in production; no identity provider, sessions, rotation or audit log | Production identity provider (Phase 09/10) | — |
-| Authorization (explicit permissions) | Implemented and tested | `src/services/accessControl.ts`, `requirePermission` | protected v1 paths | — | `auth.test.ts`, `graph.test.ts`, `evidence.test.ts`, `cbomIngestion.test.ts` | Only `graph:*` and `evidence:*` are enforced; the other 12 permissions in `PermissionSchema` are unused; no resource-level checks (`AccessControl.authorize` ignores the resource) | Enforce new permissions as features land | — |
+| Authorization (explicit permissions) | Implemented and tested | `src/services/accessControl.ts`, `requirePermission` | protected v1 paths | — | `auth.test.ts`, `graph.test.ts`, `evidence.test.ts`, `cbomIngestion.test.ts` | `graph:*`, `evidence:*` and (Phase 01) `org:admin` for `PATCH /organization` are enforced; the other permissions in `PermissionSchema` are unused; no resource-level checks (`AccessControl.authorize` ignores the resource) | Enforce new permissions as features land | — |
 | Tenant isolation | Implemented and tested | `src/repositories/common.ts` (`scope`), every repository query | all protected v1 | — | cross-tenant tests in `graph`, `evidence`, `cbomIngestion` suites; smoke-tested | Relies on correct scoping in each query (no row-level security in SQLite) | Keep cross-tenant tests mandatory for new tables | Auth |
-| SQLite persistence and migrations | Implemented and tested | `src/db/database.ts` | — | — | `persistence.test.ts` (5) | Single-process `DatabaseSync` (synchronous); 2 migrations (v1 core, v2 `cbom_ingestions`) | Migrations for new entities (orgs, plans, passports…) | — |
-| Organization entity | Partial | `ensureOrganization` in `sqliteGraphRepository.ts` | none (implicit org node in `/graph/nodes`) | Onboarding page is mock (localStorage) | indirect | No create/read/update API; budget and deadline have no backend home | Phase 01 | Auth |
-| Supplier / product version / business service / crypto asset registry | Implemented and tested (create + read) | `src/repositories/sqliteGraphRepository.ts`, `src/routes/v1/graph.ts` | `POST/GET /api/v1/{suppliers,product-versions,business-services,crypto-assets}`, `GET …/:id` | Only `GET /suppliers` (CBOM page supplier picker) | `graph.test.ts` (12) | **No update or delete**; frontend domain model (camelCase, `name`, `budgetUsd`…) does not match backend contracts (snake_case, `alias`, …) | Update endpoints, mapping layer, live snapshot | Auth |
-| Dependency graph (typed edges, bounded BFS traversal) | Implemented and tested | `sqliteGraphRepository.ts`, `routes/v1/graph.ts` | `POST/GET /api/v1/graph/edges`, `GET /graph/nodes[/:kind/:id]`, `GET /graph/traverse` | Not used (Digital Twin page is mock) | `graph.test.ts` | Structure only: no risk propagation, inference or critical path; no edge update or delete | Phase 04 | — |
+| SQLite persistence and migrations | Implemented and tested | `src/db/database.ts` | — | — | `persistence.test.ts` (5), `organization.test.ts` (migration v2→v3) | Single-process `DatabaseSync` (synchronous); 3 migrations (v1 core, v2 `cbom_ingestions`, v3 organization constraints + revision); `migrate(db, upTo)` for upgrade tests | Migrations for new entities (plans, passports…) | — |
+| Organization profile and migration constraints | Implemented and tested (Phase 01) | `src/contracts/{common,domain,organization}.ts`, `src/repositories/sqliteOrganizationRepository.ts`, `src/routes/v1/organization.ts`, migration v3 | `GET/PATCH /api/v1/organization` | Onboarding page (live) | `organization.test.ts` (41) | Budget is integer minor units in INR/USD/EUR/GBP, with no FX; domain, discovery authorization and assessment mode are not stored (demo-only); no org creation by name (row is created on first write in scope) | Consent records (Phase 02) | Auth |
+| Organization snapshot (read-only aggregate) | Implemented and tested (Phase 01) | `src/services/organizationSnapshot.ts` | `GET /api/v1/organization/snapshot` | `realAdapter.getOrganizationSnapshot` → all live pages | `organizationSnapshot.test.ts` (9), `liveMapping.test.ts` (32) | ≤ 500 items per collection (`truncated` flag, no paging); evidence and CBOM summaries need `evidence:read`; all analytics `not_available` | Paging if registries grow; analytics as phases 03–07 land | Registry, evidence, CBOM |
+| Supplier / product version / business service / crypto asset registry | Implemented and tested (create, read, update) | `src/repositories/sqliteGraphRepository.ts`, `src/routes/v1/graph.ts` | `POST/GET /api/v1/{suppliers,product-versions,business-services,crypto-assets}`, `GET/PATCH …/:id` | Live snapshot; Suppliers page creates and edits (alias, tier) | `graph.test.ts` (12), `registryUpdates.test.ts` (26) | No delete (by design); ownership links immutable; verified and CBOM-provenance assets locked; frontend maps backend contracts through `api/liveMapping.ts` | Edge update; archive semantics if needed | Auth |
+| Dependency graph (typed edges, bounded BFS traversal) | Implemented and tested | `sqliteGraphRepository.ts`, `routes/v1/graph.ts` | `POST/GET /api/v1/graph/edges`, `GET /graph/nodes[/:kind/:id]`, `GET /graph/traverse` | Not used (Digital Twin page is mock) | `graph.test.ts` | Structure only: no risk propagation, inference or critical path; no edge update or delete. Digital Twin draws stored edges in live mode | Phase 04 | — |
 | Evidence lifecycle (state machine, optimistic versioning, append-only history, stale detection, contradiction, independent verification) | Implemented and tested | `src/repositories/sqliteEvidenceLifecycle.ts`, `src/routes/v1/evidence.ts` | `POST/GET /api/v1/evidence`, `GET /evidence/:id[/history]`, `POST /evidence/:id/transitions`, `POST /evidence/stale-check` | Not used (Evidence Requests page is mock) | `evidence.test.ts` (17) | Stale check is manual (no scheduler); evidence on business services, orgs or unowned assets emits no event | Scheduler (Phase 07) | Event bus |
 | Event bus | Implemented and tested | `src/services/eventBus.ts` | — | — | `evidence.test.ts` (events) | In-memory, at-most-once, lost on restart; **no subscribers registered**; only `supplier_evidence_update` is published | Durable outbox and subscribers (Phase 07) | — |
-| CBOM ingestion (server) | Implemented and tested | `src/services/cbomIngestion.ts`, `src/routes/v1/cbom.ts`, `src/contracts/cbom.ts`, migration v2 | `POST/GET /api/v1/suppliers/:id/cbom-ingestions`, `GET /suppliers/:id/crypto-inventory`, `GET /cbom-ingestions/:id` | CBOM page (live) | `cbomIngestion.test.ts` (81); smoke-tested with the demo fixture | Digest is client-computed and not re-verifiable; CycloneDX 1.6 JSON only; certificates and protocols not assessed; 256 KB body limit can be hit near the 500-component cap; endpoints missing from `docs/API_V1.md` | Certificates and protocols; doc update | Crypto engine, evidence lifecycle, graph |
-| Reassessment flag for ruleset changes | **Not implemented** | — | — | — | — | `docs/ASSESSMENT_ENGINE.md` says "the risk engine flags a `reassessment`", but no such code exists | Phase 07 | Risk engine |
+| CBOM ingestion (server) | Implemented and tested | `src/services/cbomIngestion.ts`, `src/routes/v1/cbom.ts`, `src/contracts/cbom.ts`, migration v2 | `POST/GET /api/v1/suppliers/:id/cbom-ingestions`, `GET /suppliers/:id/crypto-inventory`, `GET /cbom-ingestions/:id` | CBOM page (live) | `cbomIngestion.test.ts` (81); smoke-tested with the demo fixture | Digest is client-computed and not re-verifiable; CycloneDX 1.6 JSON only; certificates and protocols not assessed; 256 KB body limit can be hit near the 500-component cap | Certificates and protocols | Crypto engine, evidence lifecycle, graph |
+| Reassessment flag for ruleset changes | **Not implemented** | — | — | — | — | Doc corrected in Phase 01. Only manual crypto-asset fact edits invalidate the stored `quantum_risk`/`confidence` (`meta.reassessment_required`) | Phase 07 | Risk engine |
 | Supplier readiness (`SupplierIntelligence`) | Not implemented | interface only in `boundaries.ts`; `SupplierReadinessSchema` | — | Supplier Intelligence page: mock | — | — | Phase 03 | Crypto engine, evidence, graph |
 | Risk propagation (`RiskPropagation`) | Not implemented | interface only | — | Quantum Risk page: mock `assessRisk` | — | — | Phase 04 | Graph, readiness |
 | Critical path (`CriticalPathAnalyzer`) | Not implemented | interface only | — | mock `getCriticalPath` (not called by any page) | — | — | Phase 05 | Plans, graph |
@@ -69,41 +72,48 @@ interface on its own is **not** counted as a working feature.
 All 18 routes are in `App.tsx` and `components/AppShell.tsx`. Data comes from `OrganizationContext` →
 `getApiAdapter()`: in **demo mode** (`mockAdapter`) it is the fictional `data/forayDataset.ts`, with edits saved in
 `localStorage`. In **live mode** (`VITE_API_MODE=real` or Privacy Settings → live) `realAdapter.getOrganizationSnapshot`
-throws "Live organization snapshot integration is pending", so every snapshot-based page shows an error state.
+reads `GET /api/v1/organization/snapshot` and maps it with `api/liveMapping.ts` (Phase 01). A failed load shows an
+error (with in-memory key entry on 401 when the dev proxy is absent) and never falls back to demo data. Routes whose
+analytics do not exist yet are wrapped in `LiveGate` and show "not available in live mode" with the planned phase.
 
 | Route / page | Demo mode | Live mode | Backend used |
 |---|---|---|---|
-| `/` Executive Overview | Mock (fictional dataset) | Error: snapshot pending | — |
-| `/onboarding` Organization Onboarding | Mock (localStorage) | Save throws "pending" | — |
-| `/discovery` External Discovery | Mock findings (labelled) | Error | — |
-| `/inventory` Cryptographic Inventory | Mock assets | Error | — |
+| `/` Executive Overview | Mock (fictional dataset) | **Live** (`LiveExecutiveOverview`): constraints, registry counts, evidence counts, unavailable analytics; no feasibility verdict | snapshot |
+| `/onboarding` Organization Onboarding | Mock (localStorage) | **Live**: name, sector, budget (exact minor units), deadline; revision-checked PATCH; visible errors | `PATCH /organization`, snapshot |
+| `/discovery` External Discovery | Mock findings (labelled) | Not available (phase 02) | — |
+| `/inventory` Cryptographic Inventory | Mock assets | **Live** registry; exposure unknown | snapshot |
 | `/inventory/cbom` CBOM Ingestion | Local parse and preview only; nothing submitted | **Live**: supplier list, sanitized submit, inventory | `GET /suppliers`, CBOM endpoints |
-| `/suppliers` Supplier Intelligence | Mock | Error | — |
-| `/digital-twin` Cryptographic Digital Twin | Mock graph | Error | — |
-| `/risk` Quantum Risk and Blast Radius | Mock `assessRisk` (`fictional: true`) | "Risk assessment API is unsupported." | — |
-| `/blockers` Migration Blockers | Mock | Error | — |
-| `/simulation` Impact Simulation | Mock `calculateImpact` (labelled) | Error (snapshot) | — |
-| `/command-centre` Migration Command Centre | Mock, "Illustrative fictional strategy estimates" | Error | — |
-| `/passport` Quantum Passport | Mock, "Simulated verification only" | Live `assessRecords` only | `POST /api/v1/assess` |
-| `/trust-network` Supplier Trust Network | Mock | Error | — |
-| `/evidence` Evidence Requests | Mock | Error | — |
-| `/threat-radar` Threat Radar | Mock | Error | — |
-| `/action-centre` Action Centre | Mock | Error | — |
-| `/reports` Reports | Mock | Error | — |
-| `/privacy` Privacy Settings | Works (mode toggle, local CBOM preview toggle, reset demo data) | Works | — |
+| `/suppliers` Supplier Intelligence | Mock | **Live**: list, add, edit alias/tier; readiness unknown | snapshot, `POST/PATCH /suppliers` |
+| `/digital-twin` Cryptographic Digital Twin | Mock graph | **Live**: stored edges + asset ownership; risk unknown | snapshot |
+| `/risk` Quantum Risk and Blast Radius | Mock `assessRisk` (`fictional: true`) | Not available (phase 04) | — |
+| `/blockers` Migration Blockers | Mock | Not available (phase 04) | — |
+| `/simulation` Impact Simulation | Mock `calculateImpact` (labelled) | Not available (phase 05) | — |
+| `/command-centre` Migration Command Centre | Mock, "Illustrative fictional strategy estimates" | Not available (phase 05) | — |
+| `/passport` Quantum Passport | Mock, "Simulated verification only"; demo `assessRecords` | Not available (phase 06) | — |
+| `/trust-network` Supplier Trust Network | Mock | Not available (phase 06) | — |
+| `/evidence` Evidence Requests | Mock | Not available (phase 06) | — |
+| `/threat-radar` Threat Radar | Mock | Not available (phase 07) | — |
+| `/action-centre` Action Centre | Mock | Not available (phase 07) | — |
+| `/reports` Reports | Mock | Not available (phase 08) | — |
+| `/privacy` Privacy Settings | Works (mode toggle, local CBOM preview toggle, reset demo data) | Works; shows the live budget/deadline | `/health` |
 
 Frontend infrastructure:
 
 | Item | Status | Notes |
 |---|---|---|
-| `api/adapters.ts` (mock and real adapters, payload sanitization, strict response shape checks) | Implemented, unverified (no frontend tests) | Real adapter has only `getHealth` and `assessRecords` |
-| `api/liveClient.ts` (bearer key in memory, dev proxy) | Implemented; smoke-tested via proxy | Used only by the CBOM page |
+| `api/adapters.ts` (mock and real adapters, payload sanitization, strict response shape checks) | Implemented; live mapping tested from the backend suite | Real adapter: `getHealth`, `assessRecords`, `getOrganizationSnapshot`, `saveOrganizationOnboarding`, `updateSupplier`, `createSupplier`; **no** `saveOrganizationSnapshot` (no bulk overwrite) |
+| `api/liveContracts.ts`, `api/liveMapping.ts`, `api/liveApi.ts`, `api/demoOrganization.ts` (Phase 01) | Implemented and tested (`tests/liveMapping.test.ts`, 32) | Pure response guards, backend→view mapping, exact money conversion, fixed error texts |
+| `api/liveClient.ts` (bearer key in memory, dev proxy) | Implemented; smoke-tested via proxy | Used by the CBOM page and (Phase 01) all live pages |
 | `cbom/cyclonedx.ts`, `cbom/viewModel.ts`, `cbom/localMapping.ts` | Implemented and tested (from the backend suite) | Browser-only; raw CBOM never sent |
 | Vite dev auth proxy (`vite.config.ts`) | Implemented; **fixed in Phase 00** and smoke-tested | Before the fix, a stale `vite.config.js` was loaded and the proxy never existed |
 | Frontend test runner / lint | Not implemented | No `test` or `lint` script in `frontend/package.json` |
-| Contract alignment frontend ↔ backend | Mismatch | `types/domain.ts` is a separate camelCase demo model. Only the assessment and CBOM types mirror backend contracts. |
+| Contract alignment frontend ↔ backend | Mapped (Phase 01) | `types/domain.ts` stays the camelCase view model; live data reaches it only through `api/liveMapping.ts`, with null/"unknown" for anything the backend does not hold |
 
 ## Known contract and documentation mismatches
+
+**Phase 01 resolved items 1–5** (mapping layer; API_V1 version, CBOM, organization and PATCH sections; README
+assessment fixture and status; TEAM_CONTRACTS/ROADMAP status; ASSESSMENT_ENGINE reassessment claim). Item 6 remains
+(demo-only mock health). The original Phase 00 list is kept below for traceability.
 
 1. `frontend/src/types/domain.ts` (Organization `name/budgetUsd/targetDeadline`, Supplier `name/readiness`, …) vs
    `src/contracts/domain.ts` (`alias`, `legal_name`, snake_case; no budget or deadline on Organization). A mapping layer

@@ -70,7 +70,8 @@ npm run dev              # tsx watch src/server.ts
 npm start                # node dist/server.js
 npm run contracts:generate
 npm run auth:create-key -- --tenant t-demo --org org-demo --principal dev-1 \
-  --permissions graph:read,graph:write,evidence:read,evidence:write [--file path] [--expires-days N]
+  --permissions graph:read,graph:write,evidence:read,evidence:write[,org:admin] [--file path] [--expires-days N]
+npm run seed:demo -- --db <dev db path>   # fictional Foray National Bank via the API; ephemeral key, never printed
 
 # frontend (frontend/)
 npm ci
@@ -94,6 +95,9 @@ disabled the dev auth proxy before Phase 00.
 - Schemas are strict (`z.strictObject`): unknown fields → 400. IDs/tokens use restrictive patterns (no `/`, `\`,
   spaces, quotes).
 - Request bodies on v1 never carry `tenant_id`/`org_id`; scope comes from the authenticated `AccessContext`.
+- Updates are `PATCH` with a strict partial (`null` clears an optional field, empty body → 400); ids, scope and
+  ownership links are immutable; there is no DELETE. Money is integer minor units + currency (`MigrationBudgetSchema`);
+  never floats. Missing values stay absent/null, never defaulted to 0.
 - Responses: entities `{data}`; lists `{data, page:{limit,offset,next_offset}}` (`limit` 1..100, `offset` ≤ 10000).
 - Errors: `{"error":{code,message,request_id,issues?}}`. Never echo submitted values or unknown key names.
 - `POST /api/v1/assess` response keys are fixed (`record_id, component_id, status, priority, reason,
@@ -118,6 +122,8 @@ disabled the dev auth proxy before Phase 00.
   breaking change needing team agreement.
 - **Tenant isolation**: every SQL statement binds `tenant_id` + `org_id` from the `AccessContext`; cross-scope IDs must
   be indistinguishable from missing ones (404/422). Every new table is keyed `(tenant_id, org_id, id)`.
+- Permissions in use: `graph:read|write`, `evidence:read|write`, `org:admin` (only `PATCH /organization`). Snapshot
+  evidence/CBOM sections require `evidence:read` and are reported `not_permitted` otherwise.
 - New endpoints: add the path to `PROTECTED_V1_PATHS` if it is under a new prefix, add permission checks, and add
   401/403/cross-tenant tests.
 
@@ -127,6 +133,8 @@ disabled the dev auth proxy before Phase 00.
   inside a transaction. **Never edit a released migration; add a new version.** Document a manual rollback in a comment.
 - Tables store the validated contract document in `doc` (`json_valid` CHECK) plus indexed lookup columns.
 - Use composite FKs within scope; append-only tables use no-update/no-delete triggers.
+- `migrate(db, upTo)` can stop at an older version: use it to test upgrades from a previous schema (see
+  `tests/organization.test.ts`).
 - A DB newer than the build refuses to open. Local data: delete `data/` to reset. Never commit `*.db` files.
 
 ## Coding standards
@@ -144,7 +152,9 @@ disabled the dev auth proxy before Phase 00.
 
 - Never fabricate readiness scores, verification results, signatures or test results.
 - **Mock vs live must stay distinguishable**: mock data is labelled fictional/demo and carries `mode: "mock"`; live
-  results carry `mode: "real"`. Never present the demo dataset or `simulation/impactEngine.ts` output as a real
+  results carry `mode: "real"`. Live data reaches pages only through `frontend/src/api/liveMapping.ts`
+  (`snapshot.source === "live"`); live failures never fall back to demo data; analytics without a backend engine are
+  shown "not available" (route `LiveGate`), never computed in the browser. Never present the demo dataset or `simulation/impactEngine.ts` output as a real
   calculation.
 - Unknown, missing or stale evidence is **uncertainty**, never evidence of safety. Absent `evidence_assurance` is
   unknown, never `capability`. Stored evidence states are never promoted; `verified` requires an independent principal.

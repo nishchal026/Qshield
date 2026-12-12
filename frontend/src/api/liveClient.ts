@@ -4,7 +4,7 @@
  * by the user and held in memory for this tab only. There is no demo/mock fallback here.
  */
 import { ingestionErrorText } from "../cbom/viewModel";
-import { API_BASE_URL } from "./adapters";
+import { API_BASE_URL } from "./config";
 
 /**
  * Local development only: the Vite dev server holds the API key and adds it to /qshield-dev-api requests

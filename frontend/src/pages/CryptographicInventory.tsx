@@ -5,6 +5,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { useOrganization } from "../context/OrganizationContext";
+import { LiveLoadError } from "../components/LiveState";
 import type { CryptographicAsset, EvidenceStatus } from "../types/domain";
 
 const toneForStatus = (status: EvidenceStatus) => status === "verified" || status === "confirmed" ? "success" : status === "contradictory" ? "danger" : status === "unknown" ? "neutral" : "warning";
@@ -68,12 +69,13 @@ export function CryptographicInventory() {
   }
 
   if (loading) return <div className="page"><PageHeader title="Cryptographic Inventory" /><Card className="state-card"><div className="skeleton" /></Card></div>;
-  if (error) return <div className="page"><PageHeader title="Cryptographic Inventory" /><Card className="state-card"><h2>Unable to load inventory</h2><p>{error}</p></Card></div>;
+  if (error) return <LiveLoadError title="Cryptographic Inventory" error={error} />;
   if (!snapshot) return <div className="page"><PageHeader title="Cryptographic Inventory" /><Card className="state-card"><h2>No inventory available</h2><p>Complete onboarding or import an approved CBOM.</p></Card></div>;
 
   return (
     <div className="page">
-      <PageHeader title="Cryptographic Inventory" description="CBOM, local scanner and optional CryptoDrishti evidence" actions={<Badge tone={mode === "mock" ? "warning" : "neutral"}>{mode === "mock" ? "Mock Data" : "Live Integration Pending"}</Badge>} />
+      <PageHeader title="Cryptographic Inventory" description="CBOM, local scanner and optional CryptoDrishti evidence" actions={<Badge tone={mode === "mock" ? "warning" : "success"}>{mode === "mock" ? "Mock Data" : "Live inventory"}</Badge>} />
+      {snapshot.source === "live" && <p className="live-note">Live registry of crypto assets, including supplier-declared assets from sanitized CBOM ingestions (declarations, not proof of deployment). Exposure analysis is not computed yet, so exposure shows as unknown; a recorded quantum-risk level appears in the asset details.{snapshot.live?.collections.cryptoAssets?.truncated ? ` Showing the first ${snapshot.live.maxItemsPerCollection} of ${snapshot.live.collections.cryptoAssets.total} assets.` : ""}</p>}
       <div className="inventory-top">
         <Card className="import-card">
           <div className="card-header"><div><span className="eyebrow">CBOM preview</span><h2>Parse locally</h2></div><FileJson2 size={18} /></div>
@@ -105,7 +107,7 @@ export function CryptographicInventory() {
           <select value={exposureFilter} onChange={(event) => setExposureFilter(event.target.value)}><option value="all">All exposure</option><option value="confirmed">Confirmed</option><option value="potential">Potential</option><option value="unknown">Unknown</option></select>
         </div>
         {assets.length === 0 ? (
-          <div className="table-empty"><h3>No cryptographic assets</h3><p>CBOM parsing is preview-only; asset ingestion and scanner connections are not integrated.</p></div>
+          <div className="table-empty"><h3>No cryptographic assets</h3><p>{snapshot.source === "live" ? "No crypto assets are registered for this organization yet. Ingest an approved supplier CBOM or register assets through the API." : "CBOM parsing is preview-only; asset ingestion and scanner connections are not integrated."}</p></div>
         ) : filtered.length === 0 ? (
           <div className="table-empty"><h3>No matching inventory</h3><p>Adjust the search or evidence filters.</p></div>
         ) : (
@@ -138,6 +140,8 @@ export function CryptographicInventory() {
           <div className="drawer-section"><span>Purpose</span><strong>{selected.purpose ?? "Unknown"}</strong></div>
           <div className="drawer-section"><span>Evidence status</span><Badge tone={toneForStatus(selected.evidenceStatus)}>{selected.evidenceStatus}</Badge></div>
           <div className="drawer-section"><span>Exposure</span><strong>{selected.exposure ?? "Unknown"}</strong></div>
+          {selected.curve && <div className="drawer-section"><span>Curve / parameter set</span><strong>{selected.curve}</strong></div>}
+          {snapshot.source === "live" && <div className="drawer-section"><span>Recorded quantum risk</span><strong>{selected.quantumRiskLevel ?? "Not recorded"}</strong></div>}
           <div className="drawer-section"><span>Expiration</span><strong>{selected.expiresAt ?? "Unknown"}</strong></div>
         </aside>
       )}

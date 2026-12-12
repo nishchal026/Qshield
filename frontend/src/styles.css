@@ -878,3 +878,9 @@ button { cursor: pointer; }
   .report-summary-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .reset-card { align-items: stretch; flex-direction: column; }
 }
+
+/* Phase 01: live-mode states (reuse existing tokens; no redesign). */
+.live-key-form { width: min(360px, 100%); margin-top: 12px; text-align: left; }
+.live-note { margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--border, #2a2f37); border-radius: 8px; color: var(--text-muted); font-size: 10.5px; line-height: 1.5; }
+.live-analytics-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.live-analytics-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11px; color: var(--text-secondary); }

@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import {
-  BusinessServiceSchema, CryptographicAssetSchema, DependencyEdgeSchema, IdSchema, NodeKindSchema,
-  SupplierProductVersionSchema, SupplierSchema, type AccessContext, type NodeRef,
+  BusinessServiceSchema, BusinessServiceUpdateSchema, CryptoAssetUpdateSchema, CryptographicAssetSchema,
+  DependencyEdgeSchema, IdSchema, NodeKindSchema, ProductVersionUpdateSchema, SupplierProductVersionSchema,
+  SupplierSchema, SupplierUpdateSchema, type AccessContext, type NodeRef,
 } from '../../contracts/index.js';
 import { accessOf, requirePermission } from '../../middleware/auth.js';
 import { ApiError } from '../../middleware/errors.js';
@@ -34,6 +35,19 @@ export function graphRouter(repo: SqliteGraphRepository): Router {
       res.json({ data });
     });
   };
+
+  /** PATCH: validated partial update. ids, scope and ownership are immutable (unknown-field 400); null clears. */
+  const update = <S extends z.ZodType>(path: string, schema: S, apply: (ctx: AccessContext, id: string, v: z.infer<S>) => object) => {
+    router.patch(`${path}/:id`, write, (req, res) => {
+      const ctx = accessOf(res);
+      const id = idParam(req);
+      res.json(apply(ctx, id, parse(schema, req.body)));
+    });
+  };
+  update('/suppliers', SupplierUpdateSchema, (c, id, v) => ({ data: repo.updateSupplier(c, id, v) }));
+  update('/product-versions', ProductVersionUpdateSchema, (c, id, v) => ({ data: repo.updateProductVersion(c, id, v) }));
+  update('/business-services', BusinessServiceUpdateSchema, (c, id, v) => ({ data: repo.updateBusinessService(c, id, v) }));
+  update('/crypto-assets', CryptoAssetUpdateSchema, (c, id, v) => repo.updateCryptoAsset(c, id, v));
 
   entity('/suppliers', 'supplier', SupplierSchema, (c, v) => repo.createSupplier(c, v));
   entity('/product-versions', 'product_version', SupplierProductVersionSchema, (c, v) => repo.createProductVersion(c, v));

@@ -1,4 +1,4 @@
-import type { Organization, OrganizationSnapshot } from "../types/domain";
+import type { Organization, OrganizationSnapshot, Supplier } from "../types/domain";
 
 export type ApiMode = "mock" | "real";
 
@@ -9,11 +9,22 @@ export interface ApiResult<T> {
   receivedAt: string;
 }
 
+export interface SaveOrganizationOptions {
+  /** Live mode: organization revision the edit was based on; a concurrent change makes the save fail (409). */
+  expectedRevision?: number | null;
+}
+
 export interface QshieldApiAdapter extends FutureAssessmentApi {
   mode: ApiMode;
   getOrganizationSnapshot(): Promise<ApiResult<OrganizationSnapshot>>;
-  saveOrganizationOnboarding(organization: Organization): Promise<ApiResult<Organization>>;
+  /** Saves the organization profile and migration constraints. Live: PATCH /api/v1/organization (org:admin). */
+  saveOrganizationOnboarding(organization: Organization, options?: SaveOrganizationOptions): Promise<ApiResult<Organization> & { revision: number | null }>;
+  /** Demo mode only: stores the whole fictional snapshot locally. Live mode has no bulk replacement by design. */
   saveOrganizationSnapshot?(snapshot: OrganizationSnapshot): Promise<ApiResult<OrganizationSnapshot>>;
+  /** Live mode: PATCH /api/v1/suppliers/:id with the fields the backend stores (alias, tier). */
+  updateSupplier?(supplier: Supplier): Promise<ApiResult<Supplier>>;
+  /** Live mode: POST /api/v1/suppliers. */
+  createSupplier?(supplier: Supplier): Promise<ApiResult<Supplier>>;
 }
 
 export interface FutureAssessmentApi {

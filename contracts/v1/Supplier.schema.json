@@ -1,6 +1,6 @@
 {
   "$id": "urn:qshield:contracts:v1:Supplier",
-  "title": "Qshield Supplier v1.2.0",
+  "title": "Qshield Supplier v1.3.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {

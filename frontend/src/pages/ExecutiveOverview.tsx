@@ -5,6 +5,9 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { useOrganizationSnapshot } from "../hooks/useOrganizationSnapshot";
+import { LiveExecutiveOverview } from "../components/LiveExecutiveOverview";
+import { LiveLoadError } from "../components/LiveState";
+import { budgetInMajorUnits } from "../api/liveMapping";
 
 function formatUsd(value: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(value);
@@ -29,20 +32,10 @@ export function ExecutiveOverview() {
     );
   }
 
-  if (state.status === "error") {
-    return (
-      <div className="page">
-        <PageHeader title="Executive Overview" />
-        <Card className="state-card">
-          <AlertTriangle size={22} />
-          <h2>Unable to load assessment data</h2>
-          <p>{state.error}</p>
-        </Card>
-      </div>
-    );
-  }
+  if (state.status === "error") return <LiveLoadError title="Executive Overview" error={state.error} />;
 
   const snapshot = state.data.data;
+  if (snapshot.source === "live") return <LiveExecutiveOverview snapshot={snapshot} />;
   if (snapshot.dataStatus === "unsupported") {
     return <div className="page"><PageHeader title="Executive Overview" /><Card className="state-card"><h2>Unsupported assessment</h2><p>This organization data format is not supported by the current frontend.</p></Card></div>;
   }
@@ -62,14 +55,17 @@ export function ExecutiveOverview() {
   const impactedServices = snapshot.businessServices.filter((service) =>
     service.dependencyIds.some((id) => snapshot.migrationTasks.some((task) => task.status === "blocked" && (task.productId === id || task.supplierId && snapshot.dependencies.some((edge) => edge.sourceId === task.supplierId && edge.targetId === id)))));
   const projectedCost = snapshot.projectedCostUsd ?? null;
-  const budgetFeasible = projectedCost !== null ? projectedCost <= snapshot.organization.budgetUsd : null;
-  const deadlineFeasible = snapshot.projectedCompletion ? snapshot.projectedCompletion <= snapshot.organization.targetDeadline : null;
+  // Demo heuristic compares USD only; any other currency or a missing constraint leaves feasibility unknown.
+  const budgetUsd = budgetInMajorUnits(snapshot.organization.budget, "USD");
+  const targetDeadline = snapshot.organization.targetDeadline;
+  const budgetFeasible = projectedCost !== null && budgetUsd !== null ? projectedCost <= budgetUsd : null;
+  const deadlineFeasible = snapshot.projectedCompletion && targetDeadline ? snapshot.projectedCompletion <= targetDeadline : null;
 
   return (
     <div className="page executive-page">
       <PageHeader
         title="Executive Overview"
-        description={`Foray National Bank · Target migration ${formatDate(snapshot.organization.targetDeadline)} · ${snapshot.organization.assessmentMode.replace(/-/g, " ")}`}
+        description={`${snapshot.organization.name} · Target migration ${targetDeadline ? formatDate(targetDeadline) : "not configured"} · ${(snapshot.organization.assessmentMode ?? "assessment mode not set").replace(/-/g, " ")}`}
         actions={<><Badge tone={snapshot.organization.authorized ? "success" : "warning"}>{snapshot.organization.authorized ? "Authorized" : "Authorization needed"}</Badge><Button onClick={() => navigate("/onboarding")} variant="secondary">Edit organization</Button></>}
       />
 

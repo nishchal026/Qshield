@@ -49,3 +49,27 @@ export const missingIds = (db: Db, table: string, ctx: AccessContext, ids: reado
   [...new Set(ids)].filter((id) => !exists(db, table, ctx, id));
 
 export const nodeKey = (ref: NodeRef): string => `${ref.kind}:${ref.id}`;
+
+/** Rows in the caller's scope (used for snapshot totals; never reveals other tenants' counts). */
+export const countRows = (db: Db, table: string, ctx: AccessContext): number =>
+  (db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE tenant_id = ? AND org_id = ?`).get(...scope(ctx)) as { n: number }).n;
+
+/**
+ * Merges a validated PATCH body into a stored document: `null` removes an optional field (back to unknown /
+ * not configured), `undefined` leaves it unchanged. Callers re-validate the result against the full contract.
+ */
+export function applyPatch(current: object, patch: Record<string, unknown>): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...current };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null) delete next[key];
+    else if (value !== undefined) next[key] = value;
+  }
+  return next;
+}
+
+/** Replaces the stored document of an existing row in scope. Caller holds the transaction and validated `doc`. */
+export function replaceDoc(db: Db, table: string, ctx: AccessContext, id: string, doc: object): void {
+  const r = db.prepare(`UPDATE ${table} SET doc = ?, updated_at = ? WHERE tenant_id = ? AND org_id = ? AND id = ?`)
+    .run(JSON.stringify(doc), nowIso(), ...scope(ctx), id);
+  if (r.changes !== 1) throw new Error(`replaceDoc: expected 1 row in ${table}`);
+}

@@ -1,6 +1,6 @@
 {
   "$id": "urn:qshield:contracts:v1:SupplierEvidenceUpdate",
-  "title": "Qshield SupplierEvidenceUpdate v1.2.0",
+  "title": "Qshield SupplierEvidenceUpdate v1.3.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {

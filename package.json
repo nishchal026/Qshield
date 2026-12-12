@@ -14,7 +14,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "contracts:generate": "tsx scripts/generate-json-schemas.ts",
-    "auth:create-key": "tsx scripts/create-api-key.ts"
+    "auth:create-key": "tsx scripts/create-api-key.ts",
+    "seed:demo": "tsx scripts/seed-demo.ts"
   },
   "dependencies": {
     "cors": "^2.8.6",

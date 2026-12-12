@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { AssessmentRequestSchema, AssessmentResponseSchema } from './assessment.js';
 import { CbomIngestionRequestSchema, CbomIngestionSchema } from './cbom.js';
-import { CONTRACT_VERSION } from './common.js';
+import { CONTRACT_VERSION, MigrationBudgetSchema } from './common.js';
 import * as d from './domain.js';
 import * as e from './events.js';
+import * as o from './organization.js';
 
 /** Every published schema, by name. Single source for fixtures tests and JSON Schema generation. */
 export const DomainSchemas = {
@@ -43,6 +44,13 @@ export const ApiSchemas = {
   DomainEvent: e.DomainEventSchema,
   CbomIngestionRequest: CbomIngestionRequestSchema,
   CbomIngestion: CbomIngestionSchema,
+  MigrationBudget: MigrationBudgetSchema,
+  OrganizationUpdate: o.OrganizationUpdateSchema,
+  OrganizationSnapshot: o.OrganizationSnapshotSchema,
+  SupplierUpdate: o.SupplierUpdateSchema,
+  ProductVersionUpdate: o.ProductVersionUpdateSchema,
+  BusinessServiceUpdate: o.BusinessServiceUpdateSchema,
+  CryptoAssetUpdate: o.CryptoAssetUpdateSchema,
 } as const;
 
 export const AllSchemas: Record<string, z.ZodType> = { ...ApiSchemas, ...DomainSchemas, ...IntegrationSchemas };

@@ -11,7 +11,8 @@ const ALL: Permission[] = ['graph:read', 'graph:write', 'evidence:read', 'eviden
 
 /** Synthetic principals: two tenants with full graph/evidence rights, a read-only user and a no-graph user. */
 export function v1App(opts: { db?: Db } = {}) {
-  const tokens = { a: generateToken(), b: generateToken(), readonly: generateToken(), none: generateToken(), expired: generateToken(), verifier: generateToken(), supplierUser: generateToken() };
+  const tokens = { a: generateToken(), b: generateToken(), readonly: generateToken(), none: generateToken(), expired: generateToken(), verifier: generateToken(), supplierUser: generateToken(),
+    adminA: generateToken(), adminB: generateToken(), graphOnly: generateToken() };
   const entry = (token: string, tenant: string, org: string, principal: string, permissions: Permission[], extra = {}) =>
     ({ sha256: hashToken(token), tenant_id: tenant, org_id: org, principal_id: principal, principal_type: 'user' as const, permissions, ...extra });
   const authenticator = new ApiKeyAuthenticator([
@@ -22,6 +23,10 @@ export function v1App(opts: { db?: Db } = {}) {
     entry(tokens.verifier, 't-a', 'org-a', 'auditor-a', ALL),
     { ...entry(tokens.supplierUser, 't-a', 'org-a', 'supplier-user-a', ALL), principal_type: 'supplier' as const },
     entry(tokens.expired, 't-a', 'org-a', 'old-a', ALL, { expires_at: '2020-01-01T00:00:00Z' }),
+    // Phase 01: organization administrators (org:admin) and a graph-only reader (no evidence:read).
+    entry(tokens.adminA, 't-a', 'org-a', 'admin-a', [...ALL, 'org:admin']),
+    entry(tokens.adminB, 't-b', 'org-b', 'admin-b', [...ALL, 'org:admin']),
+    entry(tokens.graphOnly, 't-a', 'org-a', 'graph-reader-a', ['graph:read']),
   ]);
   const db = opts.db ?? openDatabase(':memory:');
   const logger = captureLogger();
@@ -32,6 +37,7 @@ export function v1App(opts: { db?: Db } = {}) {
   const as = (token: string) => ({
     get: (path: string) => request(app).get(path).set('Authorization', `Bearer ${token}`),
     post: (path: string, body: unknown) => request(app).post(path).set('Authorization', `Bearer ${token}`).send(body as object),
+    patch: (path: string, body: unknown) => request(app).patch(path).set('Authorization', `Bearer ${token}`).send(body as object),
   });
   return { app, db, bus, events, logger, tokens, A: as(tokens.a), B: as(tokens.b), V: as(tokens.verifier), as };
 }

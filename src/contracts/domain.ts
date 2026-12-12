@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   BusinessImpactSchema, ConfidenceSchema, DateSchema, EvidenceAssuranceSchema, EvidenceStateSchema, IdSchema,
-  LabelSchema, MoneySchema, NodeRefSchema, QuantumRiskSchema, TenantScopeShape, TimestampSchema,
+  LabelSchema, MigrationBudgetSchema, MigrationDeadlineSchema, MoneySchema, NodeRefSchema, QuantumRiskSchema, TenantScopeShape, TimestampSchema,
   TokenSchema,
 } from './common.js';
 
@@ -21,6 +21,12 @@ export const OrganizationSchema = z.strictObject({
   display_name: LabelSchema.optional(),
   sector: LabelSchema.optional(),
   created_at: TimestampSchema.optional(),
+  /** Contract 1.3 (additive). Absent = not configured; never defaulted or fabricated. Minor currency units. */
+  migration_budget: MigrationBudgetSchema.optional(),
+  /** Contract 1.3 (additive). Target date for completing the quantum-safe migration. Absent = not configured. */
+  migration_deadline: MigrationDeadlineSchema.optional(),
+  /** Contract 1.3 (additive). Set on every profile update. */
+  updated_at: TimestampSchema.optional(),
 });
 
 export const SupplierSchema = z.strictObject({

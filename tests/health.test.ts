@@ -6,7 +6,7 @@ describe('GET /health', () => {
   it('returns ok with a request id', async () => {
     const res = await request(testApp().app).get('/health');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ status: 'ok', service: 'qshield-api', contract_version: '1.2.0' });
+    expect(res.body).toMatchObject({ status: 'ok', service: 'qshield-api', contract_version: '1.3.0' });
     expect(res.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
   });
 

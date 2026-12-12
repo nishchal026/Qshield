@@ -1,7 +1,7 @@
-# Qshield V2 — API (Phase 2: backend core)
+# Qshield V2 — API and frontend
 
 Privacy-first Quantum Supply Chain Intelligence & Migration Orchestration Platform. Team Foray, CodeRed 2026.
-This repo is the backend modular monolith (Node.js LTS, TypeScript, Express 5, Zod 4) and the shared contracts.
+This repo holds the backend modular monolith (Node.js >= 22.13, TypeScript, Express 5, Zod 4, SQLite via `node:sqlite`), the shared contracts (v1.3.0) and the React frontend (`frontend/`). Current status: [IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
 
 ## Run
 ```bash
@@ -14,6 +14,8 @@ npm run auth:create-key -- --tenant t-demo --org org-demo --principal dev-1 --pe
 # PowerShell: $env:QSHIELD_API_KEYS_FILE='.qshield/api-keys.json'
 export QSHIELD_API_KEYS_FILE=.qshield/api-keys.json QSHIELD_DB_PATH=data/qshield.db
 npm start                     # or: npm run dev. DB file is created + migrated on start.
+# optional: fictional "Foray National Bank" demo data in a separate dev DB (no key printed; see the script header)
+npm run seed:demo -- --db data/dev-demo.db
 ```
 Env vars (see `.env.example`; not auto-loaded): `HOST`, `PORT`, `CORS_ORIGINS`, `BODY_LIMIT`, `QSHIELD_DB_PATH`, `QSHIELD_API_KEYS_FILE` / `QSHIELD_API_KEYS`. Without keys every graph/evidence request is 401. Reset local data by deleting `data/`.
 
@@ -23,17 +25,17 @@ Graph/evidence curl examples: [API_V1.md](docs/API_V1.md#graph--evidence-api-api
 curl -s -X POST http://127.0.0.1:3000/api/v1/assess \
   -H 'Content-Type: application/json' --data-binary @fixtures/approved-request.json
 ```
-Expected: `fixtures/expected-placeholder-response.json`.
+Expected: `fixtures/expected-assessment-response.json` (deterministic crypto assessment engine, see [ASSESSMENT_ENGINE.md](docs/ASSESSMENT_ENGINE.md)). `fixtures/expected-placeholder-response.json` is the historical Phase 1 placeholder output, kept for reference only.
 
 ## Layout
 - `src/contracts/` — **single source of truth**: Zod schemas + TS types (API, 15 domain entities, 10 integration objects/events).
 - `contracts/v1/*.schema.json` — generated JSON Schema (`npm run contracts:generate`; a test fails if stale).
-- `src/rules/assessRecord.ts` — rule integration point (Saibal).
+- `src/rules/assessRecord.ts`, `src/rules/crypto/` — crypto assessment engine (Saibal).
 - `src/services/boundaries.ts` — typed module interfaces per owner.
 - `src/db/` — SQLite (`node:sqlite`) open + migrations. `src/repositories/` — tenant-scoped graph store and evidence lifecycle.
 - `src/auth/`, `src/middleware/auth.ts` — local-dev API keys → `AccessContext`; `src/middleware/privacyGuard.ts`.
-- `src/routes/v1/` — graph and evidence routes. `src/services/eventBus.ts` — in-memory validated event bus.
-- `scripts/create-api-key.ts` — local key generator.
+- `src/routes/v1/` — graph, evidence, CBOM ingestion and organization routes. `src/services/` — event bus, CBOM ingestion, organization snapshot.
+- `scripts/create-api-key.ts` — local key generator. `scripts/seed-demo.ts` — dev-only fictional demo seed.
 - `fixtures/` — v0.2 request fixtures and `v1/contracts.json` (one valid example per schema).
 - `contracts/CONTRACT.md`, `contracts/assessment-*.schema.json` — v0.2 handoff, kept for reference; v1 supersedes.
 

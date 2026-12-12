@@ -6,7 +6,7 @@ import {
 } from '../contracts/index.js';
 import { transaction, type Db } from '../db/database.js';
 import { ApiError } from '../middleware/errors.js';
-import { nowIso, paged, scope, type Page, type Paged } from '../repositories/common.js';
+import { countRows, nowIso, paged, scope, type Page, type Paged } from '../repositories/common.js';
 import type { SqliteEvidenceLifecycle } from '../repositories/sqliteEvidenceLifecycle.js';
 import type { SqliteGraphRepository } from '../repositories/sqliteGraphRepository.js';
 import { toAssessmentResult } from '../rules/assessRecord.js';
@@ -258,6 +258,17 @@ export class CbomIngestionService {
     const rows = this.db.prepare(`SELECT doc FROM cbom_ingestions WHERE tenant_id = ? AND org_id = ? AND supplier_id = ?
       ORDER BY received_at DESC, id DESC LIMIT ? OFFSET ?`).all(...scope(ctx), supplierId, page.limit + 1, page.offset) as { doc: string }[];
     return paged(rows.map((r) => summaryView(JSON.parse(r.doc) as CbomIngestion)), page);
+  }
+
+  /** All suppliers' ingestions in scope, newest first (one query; used by the organization snapshot). */
+  listAll(ctx: AccessContext, page: Page): Paged<CbomIngestionSummaryView> {
+    const rows = this.db.prepare(`SELECT doc FROM cbom_ingestions WHERE tenant_id = ? AND org_id = ?
+      ORDER BY received_at DESC, id DESC LIMIT ? OFFSET ?`).all(...scope(ctx), page.limit + 1, page.offset) as { doc: string }[];
+    return paged(rows.map((r) => summaryView(JSON.parse(r.doc) as CbomIngestion)), page);
+  }
+
+  count(ctx: AccessContext): number {
+    return countRows(this.db, 'cbom_ingestions', ctx);
   }
 
   /** Inventory from the given ingestion, or from the most recent one. */

@@ -1,13 +1,16 @@
 import {
-  BusinessServiceSchema, CryptographicAssetSchema, DependencyEdgeSchema, SupplierProductVersionSchema, SupplierSchema,
-  type AccessContext, type BusinessService, type EvidenceState, type CryptographicAsset, type DependencyEdge, type NodeRef, type Supplier,
-  type SupplierProductVersion,
+  BusinessServiceSchema, CRYPTO_FACT_FIELDS, CryptographicAssetSchema, DependencyEdgeSchema, SupplierProductVersionSchema,
+  SupplierSchema,
+  type AccessContext, type BusinessService, type BusinessServiceUpdate, type CryptoAssetUpdate, type EvidenceState,
+  type CryptographicAsset, type DependencyEdge, type NodeRef, type ProductVersionUpdate, type Supplier,
+  type SupplierProductVersion, type SupplierUpdate,
 } from '../contracts/index.js';
 import { transaction, type Db } from '../db/database.js';
 import { ApiError } from '../middleware/errors.js';
 import type { GraphRepository } from '../services/boundaries.js';
 import {
-  NODE_TABLES, exists, getDoc, listDocs, missingIds, nodeExists, nodeKey, nowIso, paged, scope, type Page, type Paged,
+  NODE_TABLES, applyPatch, countRows, exists, getDoc, listDocs, missingIds, nodeExists, nodeKey, nowIso, paged,
+  replaceDoc, scope, type Page, type Paged,
 } from './common.js';
 
 export interface NodeSummary { kind: NodeRef['kind']; id: string; alias: string | null }
@@ -25,6 +28,14 @@ export interface TraversalResult {
   truncated: boolean;
   limits: { max_depth: number; max_nodes: number };
 }
+
+/** Result of a crypto-asset update: which recorded judgements no longer describe the changed cryptography. */
+export interface CryptoAssetUpdateResult {
+  data: CryptographicAsset;
+  meta: { reassessment_required: boolean; invalidated_fields: ('quantum_risk' | 'confidence')[] };
+}
+
+const notFound = () => new ApiError(404, 'not_found', 'Entity not found.');
 
 const invalidRef = (path: string) =>
   new ApiError(422, 'invalid_reference', 'Request references an entity that does not exist in your scope.', [{ path, reason: 'not found in scope' }]);
@@ -110,6 +121,91 @@ export class SqliteGraphRepository implements GraphRepository {
       this.insert('crypto_assets', ctx, a.id, a, { owner_kind: a.owner?.kind ?? null, owner_id: a.owner?.id ?? null });
       return a;
     });
+  }
+
+  /* ---------- updates (PATCH) ---------- */
+  // ids, tenant/org scope and ownership (product_versions.supplier_id, crypto_assets.owner) are never changed here,
+  // so lookup columns, edges, evidence subjects and evidence history stay valid. No delete exists.
+
+  private patchNode<T extends object>(ctx: AccessContext, table: string, id: string, patch: Record<string, unknown>,
+    validate: (doc: Record<string, unknown>, current: T) => T): T {
+    return transaction(this.db, () => {
+      const current = getDoc<T>(this.db, table, ctx, id);
+      if (!current) throw notFound();
+      const next = validate(applyPatch(current, patch), current);
+      replaceDoc(this.db, table, ctx, id, next);
+      return next;
+    });
+  }
+
+  updateSupplier(ctx: AccessContext, id: string, patch: SupplierUpdate): Supplier {
+    return this.patchNode<Supplier>(ctx, 'suppliers', id, patch, (doc) => {
+      const s = SupplierSchema.parse(doc);
+      if (patch.evidence_ids) this.checkEvidenceIds(ctx, s.evidence_ids);
+      return s;
+    });
+  }
+
+  updateProductVersion(ctx: AccessContext, id: string, patch: ProductVersionUpdate): SupplierProductVersion {
+    return this.patchNode<SupplierProductVersion>(ctx, 'product_versions', id, patch, (doc) => SupplierProductVersionSchema.parse(doc));
+  }
+
+  updateBusinessService(ctx: AccessContext, id: string, patch: BusinessServiceUpdate): BusinessService {
+    return this.patchNode<BusinessService>(ctx, 'business_services', id, patch, (doc) => BusinessServiceSchema.parse(doc));
+  }
+
+  /** Ids among `ids` that are sanitized-CBOM evidence: the asset's facts then come from an append-only ingestion. */
+  private cbomEvidenceIds(ctx: AccessContext, ids: readonly string[] = []): string[] {
+    return ids.filter((id) => !!this.db.prepare(`SELECT 1 AS x FROM evidence WHERE tenant_id = ? AND org_id = ? AND id = ?
+      AND json_extract(doc, '$.kind') = 'sanitized_cbom'`).get(...scope(ctx), id));
+  }
+
+  /**
+   * Updates a crypto asset without overwriting assessment provenance:
+   * - a `verified` asset's cryptographic facts and evidence state are locked (409 verified_record_locked);
+   * - an asset created from a sanitized CBOM ingestion keeps its declared facts, evidence state and ingestion evidence
+   *   link (409 provenance_locked), because the append-only ingestion record describes exactly those facts;
+   * - when the cryptographic facts of any other asset change, the recorded quantum_risk and confidence described the
+   *   old facts, so they are removed (back to unknown) unless supplied in the same request, and the response says a
+   *   reassessment is required. No reassessment runs automatically (see docs/IMPLEMENTATION_STATUS.md).
+   */
+  updateCryptoAsset(ctx: AccessContext, id: string, patch: CryptoAssetUpdate): CryptoAssetUpdateResult {
+    return transaction(this.db, () => {
+      const current = getDoc<CryptographicAsset>(this.db, 'crypto_assets', ctx, id);
+      if (!current) throw notFound();
+      const changedFacts = CRYPTO_FACT_FIELDS.filter((f) => patch[f] !== undefined && (patch[f] ?? undefined) !== current[f]);
+      const stateChanged = patch.evidence_state !== undefined && patch.evidence_state !== current.evidence_state;
+      if (current.evidence_state === 'verified' && (changedFacts.length || stateChanged)) {
+        throw new ApiError(409, 'verified_record_locked', 'A verified asset\'s cryptographic facts and evidence state cannot be changed by a registry update; submit new evidence instead.');
+      }
+      const provenance = this.cbomEvidenceIds(ctx, current.evidence_ids);
+      if (provenance.length) {
+        const keepsLink = patch.evidence_ids === undefined || provenance.every((e) => (patch.evidence_ids ?? []).includes(e));
+        if (changedFacts.length || stateChanged || !keepsLink) {
+          throw new ApiError(409, 'provenance_locked', 'This asset was created from a sanitized CBOM ingestion; its declared facts, evidence state and ingestion evidence link cannot be changed. Ingest a new CBOM instead.');
+        }
+      }
+      const next = applyPatch(current, patch);
+      const invalidated: CryptoAssetUpdateResult['meta']['invalidated_fields'] = [];
+      if (changedFacts.length) {
+        for (const f of ['quantum_risk', 'confidence'] as const) {
+          if (f in next && patch[f] === undefined) { delete next[f]; invalidated.push(f); }
+        }
+      }
+      const a = CryptographicAssetSchema.parse(next);
+      if (patch.evidence_ids !== undefined) this.checkEvidenceIds(ctx, a.evidence_ids);
+      if (stateChanged || patch.evidence_ids !== undefined) this.checkEvidenceStrength(ctx, a.evidence_state, a.evidence_ids);
+      replaceDoc(this.db, 'crypto_assets', ctx, id, a);
+      return { data: a, meta: { reassessment_required: changedFacts.length > 0, invalidated_fields: invalidated } };
+    });
+  }
+
+  countEntities(ctx: AccessContext, kind: NodeRef['kind']): number {
+    return countRows(this.db, NODE_TABLES[kind], ctx);
+  }
+
+  countEdges(ctx: AccessContext): number {
+    return countRows(this.db, 'dependency_edges', ctx);
   }
 
   getNode<T>(ctx: AccessContext, ref: NodeRef): T | undefined {

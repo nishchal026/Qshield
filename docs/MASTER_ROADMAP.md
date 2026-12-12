@@ -26,6 +26,13 @@ Owner hints follow `docs/TEAM_CONTRACTS.md`: N = Nishchal, S = Saibal, R = Rahul
 
 ## 01. Live organization and data foundation
 
+> **Status: delivered (uncommitted at the time of writing; see `docs/PHASE_01_REPORT.md`).** Contract 1.3.0; migration v3; `GET/PATCH /api/v1/organization`
+> (`org:admin`), `GET /api/v1/organization/snapshot`, `PATCH` for the four registry entities (no delete); frontend
+> mapping layer and live Overview/Onboarding/Inventory/Suppliers/Digital Twin; analytics routes gated in live mode;
+> `npm run seed:demo`; doc fixes for D3. **Deferred (out of the Phase 01 scope):** supplier invitation and consent
+> record storage (consent → Phase 02, invitations → Phase 06), assessment-scope storage, edge update, deletion or
+> archiving of registry entities.
+
 - **Existing work**: Supplier, product version, business service and crypto asset create/read APIs. Implicit organization node (`ensureOrganization`). `OrganizationSchema` exists. Frontend uses the fictional `forayDataset`, and its live snapshot throws "pending".
 - **Missing**:
   - An organization API: create/read/update profile, sector, **migration deadline and budget** (needs an additive contract, since budget and deadline currently live only in the frontend demo model).

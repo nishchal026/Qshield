@@ -4,6 +4,7 @@ import { Badge } from "../components/ui/Badge";
 import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { useOrganization } from "../context/OrganizationContext";
+import { budgetInMajorUnits } from "../api/liveMapping";
 
 function formatUsd(value: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(value);
@@ -31,8 +32,9 @@ export function MigrationCommandCentre() {
   const totalCost = visibleTasks.reduce((sum, task) => sum + task.costUsd, 0);
   const projectedEnd = snapshot.projectedCompletion;
   const deadline = snapshot.organization.targetDeadline;
-  const budgetFeasible = visibleTasks.length === 0 ? null : totalCost <= snapshot.organization.budgetUsd;
-  const deadlineFeasible = projectedEnd === null ? null : projectedEnd <= deadline;
+  const budgetUsd = budgetInMajorUnits(snapshot.organization.budget, "USD");
+  const budgetFeasible = visibleTasks.length === 0 || budgetUsd === null ? null : totalCost <= budgetUsd;
+  const deadlineFeasible = projectedEnd === null || deadline === null ? null : projectedEnd <= deadline;
   const planFeasibility = deadlineFeasible === null || budgetFeasible === null
     ? "Plan feasibility unknown"
     : deadlineFeasible && budgetFeasible ? "Plan feasible" : "Plan infeasible";
@@ -73,7 +75,7 @@ export function MigrationCommandCentre() {
         <div className="card-header"><div><span className="eyebrow">Gantt timeline</span><h2>2026–2030 roadmap</h2></div><CalendarDays size={16} /></div>
         <div className="timeline-years"><span>2026</span><span>2027</span><span>2028</span><span>2029</span><span>2030</span></div>
         <div className="timeline-body">{visibleTasks.map((task) => <div className="timeline-row" key={task.id}><strong>{task.title}</strong><div className="timeline-track"><span className={`timeline-bar ${task.status === "blocked" ? "timeline-bar--critical" : ""}`} style={spanPosition(task.plannedStart, task.plannedEnd)} /></div></div>)}</div>
-        <div className="deadline-marker" style={{ left: `${monthPosition(deadline)}%` }}><span>Target · 2028</span></div>
+        {deadline !== null && <div className="deadline-marker" style={{ left: `${monthPosition(deadline)}%` }}><span>Target · {deadline.slice(0, 4)}</span></div>}
       </Card>
 
       <Card className="strategy-card">

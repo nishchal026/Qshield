@@ -1,19 +1,19 @@
 # API v1
 
-JSON only (`Content-Type: application/json` on POST, else 415). All responses carry `X-Request-Id` (a well-formed incoming one is reused).
+Contract version **1.3.0** (`CONTRACT_VERSION` in `src/contracts/common.ts`, also returned by `/health`). JSON only (`Content-Type: application/json` on POST and PATCH, else 415). All responses carry `X-Request-Id` (a well-formed incoming one is reused).
 
 ## Authentication (Phase 2)
 | Route group | Auth |
 |---|---|
 | `GET /health` | none |
 | `POST /api/v1/assess`, `POST /assess` | **none** (Phase 1 compatibility). Stateless, persists nothing; bind to localhost. Adding auth here (`assessment:run`) is a breaking change scheduled with Rahul's adapter. |
-| `/api/v1/{suppliers,product-versions,business-services,crypto-assets,graph,evidence}/*` | `Authorization: Bearer <token>` + explicit permission |
+| `/api/v1/{suppliers,product-versions,business-services,crypto-assets,graph,evidence,cbom-ingestions,organization}/*` | `Authorization: Bearer <token>` + explicit permission (`PROTECTED_V1_PATHS` in `src/app.ts`) |
 
 Tokens are local-development API keys (`qsk_` + 43 base64url chars). The server stores only their SHA-256, each bound to `tenant_id`, `org_id`, `principal_id`, `principal_type` and an explicit permission list (optional `expires_at`). That binding is the request's `AccessContext`; bodies may not contain `tenant_id`/`org_id` (strict schemas → 400) and every query is filtered by the caller's tenant + org. No keys configured = every protected request is 401. Keys are refused when `NODE_ENV=production`. Tokens and `Authorization` headers are never logged.
 
 ```bash
 npm run auth:create-key -- --tenant t-demo --org org-demo --principal dev-1 \
-  --permissions graph:read,graph:write,evidence:read,evidence:write   # prints token once
+  --permissions graph:read,graph:write,evidence:read,evidence:write,org:admin   # prints token once; org:admin only to edit the organization
 export QSHIELD_API_KEYS_FILE=.qshield/api-keys.json TOKEN=<printed token>
 ```
 
@@ -22,11 +22,11 @@ export QSHIELD_API_KEYS_FILE=.qshield/api-keys.json TOKEN=<printed token>
 | 401 | `unauthenticated` | missing/malformed/unknown/expired token (`WWW-Authenticate: Bearer`) |
 | 403 | `forbidden` | permission missing |
 | 404 | `not_found` |
-| 409 | `conflict`, `duplicate_edge`, `invalid_transition`, `version_conflict` |
+| 409 | `conflict`, `duplicate_edge`, `invalid_transition`, `version_conflict`, `duplicate_artifact`, `verified_record_locked`, `provenance_locked` |
 | 422 | `invalid_reference`, `evidence_insufficient`, `invalid_initial_state`, `verification_not_allowed` | not in caller scope (other tenants' ids look identical to missing) |
 
 ## GET /health
-`200 {"status":"ok","service":"qshield-api","contract_version":"1.0.0"}`
+`200 {"status":"ok","service":"qshield-api","contract_version":"1.3.0"}`
 
 ## POST /api/v1/assess  (alias: POST /assess, from contract v0.2)
 Request: `{"records":[Record, ...]}` — 1..1000 records, body ≤ `BODY_LIMIT` (default 256kb).
@@ -42,7 +42,7 @@ Request: `{"records":[Record, ...]}` — 1..1000 records, body ≤ `BODY_LIMIT` 
 
 Unknown fields at any level are rejected. Patterns exclude `/`, `\`, spaces, quotes and code punctuation, so paths and snippets cannot be smuggled in allowed fields.
 
-Response `200`: `{"results":[{record_id, component_id, status, priority, reason, recommended_action}]}` — one per record, input order. Phase 1: `not_assessed`, `null`, `"Assessment rules are pending."`, `null`.
+Response `200`: `{"results":[{record_id, component_id, status, priority, reason, recommended_action}]}`: one per record, in input order. `status` is `assessed | insufficient_data | not_assessed`; `priority` is `low | medium | high | null`. Results come from the deterministic crypto assessment engine (Saibal); its rules, ruleset version and limitations are in [ASSESSMENT_ENGINE.md](ASSESSMENT_ENGINE.md). Example: `fixtures/approved-request.json` → `fixtures/expected-assessment-response.json`. The assessment says nothing about supplier readiness, risk propagation or migration feasibility.
 
 ## Graph & evidence API (`/api/v1`, authenticated)
 Bodies are the v1 contract schemas **minus `tenant_id`/`org_id`** (server-assigned). Unknown fields → 400. Free-text values resembling file paths, source code, credentials, key material or raw CBOM → 400 `sensitive_content_rejected` (value not echoed). Lists: `?limit=1..100` (default 50) `&offset=0..10000` → `{"data":[...],"page":{"limit","offset","next_offset"}}`.
@@ -63,6 +63,45 @@ Bodies are the v1 contract schemas **minus `tenant_id`/`org_id`** (server-assign
 | `GET /evidence/:id/history` | evidence:read | append-only versions `{version,change,from_state,to_state,reason,actor_id,at,record}` |
 | `POST /evidence/:id/transitions` `{to, reason, expected_version?}` | evidence:write | 409 `invalid_transition` / `version_conflict` |
 | `POST /evidence/stale-check` `{as_of?}` | evidence:write | marks expired/past-review evidence `stale` → `{stale_ids}` |
+
+### Registry updates (Phase 01)
+`PATCH /suppliers/:id`, `/product-versions/:id`, `/business-services/:id`, `/crypto-assets/:id` (graph:write). The body is a strict **partial** of the entity; `null` clears an optional field; an empty body is 400. `id`, `tenant_id`/`org_id` and the ownership links (`supplier_id` of a product version, `owner` of a crypto asset) cannot be changed (unknown field → 400). Records are never deleted (there is no DELETE), and evidence records and their history are never touched by these routes. → `200 {data}`.
+
+| Rule | Result |
+|---|---|
+| `evidence_ids` must exist in scope; `confirmed`/`verified` `evidence_state` needs matching evidence | 422 `invalid_reference` / `evidence_insufficient` |
+| A `verified` crypto asset: changing its cryptographic facts (`component_id, algorithm, key_size_bits, curve, purpose, evidence_assurance`) or `evidence_state` | 409 `verified_record_locked` (submit new evidence instead) |
+| A crypto asset created by a sanitized CBOM ingestion: changing those facts or the state, or removing the ingestion's evidence link | 409 `provenance_locked` (the append-only ingestion record describes exactly those facts) |
+| Changing any cryptographic fact of other assets | stored `quantum_risk` and `confidence` are removed (unless supplied in the same request), and the crypto-asset response is `{data, meta:{reassessment_required:true, invalidated_fields}}`. An outdated assessment is never kept silently. |
+
+### Organization profile and migration constraints (Phase 01)
+| Method & path | Permission | Notes |
+|---|---|---|
+| `GET /organization` | graph:read | `{data: Organization, meta:{revision}}`; 404 `organization_not_provisioned` until the organization row exists |
+| `PATCH /organization` | **org:admin** | Body (strict): `alias?`, `display_name?`, `sector?`, `migration_budget?`, `migration_deadline?` (null clears) and optional `expected_revision` (409 `version_conflict` if stale). At least one field. `id`, `tenant_id`, `created_at` are immutable (400). Creates the organization row if it is missing. → `{data, meta:{revision}}` |
+| `GET /organization/snapshot` | graph:read (+ evidence:read for evidence/CBOM) | Read-only aggregate; see below. Any query parameter → 400 |
+
+**Money.** `migration_budget = {amount_minor, currency}`: an **integer number of minor units** (INR paise, USD/EUR cents, GBP pence; `CURRENCY_MINOR_UNITS`), `0 ≤ amount_minor ≤ 2^53-1`, currency `INR | USD | EUR | GBP`. INR 30 lakh = `{"amount_minor":300000000,"currency":"INR"}`. No floats, no currency conversion. **Deadline.** `migration_deadline` is a real ISO calendar date `YYYY-MM-DD` between 2000-01-01 and 2100-12-31 (2027-02-29 → 400). **Missing ≠ zero:** an absent budget or deadline means "not configured". Existing organizations were not given invented values by the migration; `amount_minor: 0` is a real budget of zero. SQLite stores the document plus CHECK-constrained mirror columns and a `revision` counter (migration v3).
+
+**Snapshot** (`OrganizationSnapshot`, `snapshot_version` 1.0, `mode: "real"`): `organization` (null if not provisioned) and `organization_revision`; `suppliers`, `product_versions`, `business_services`, `crypto_assets`, `dependency_edges` (stored documents, deterministic id order); `evidence {access, items}` and `assessments {access, cbom_ingestions}` (`access: "not_permitted"` and counts null without evidence:read). CBOM entries are sanitized ingestion summaries only (id, supplier, time, evidence id, ruleset version, counts). Never included: the assessment input, CBOM components, file names, source paths, artifact digests, key hashes or credentials. `collections.<name> = {returned, total, truncated}` with at most `limits.per_collection` (500) items each. `analytics` lists every analytic the backend does **not** compute yet as `{status:"not_available", reason:"not_implemented", planned_phase}`: supplier readiness (03), risk propagation, blast radius, migration blockers (04), critical path, Impact Simulation, migration optimization (05), continuous reassessment (07). There is no snapshot write endpoint; data changes only through the per-entity routes.
+
+```bash
+curl -s -X PATCH $B/organization -H "$H" -H "$J" -d '{"display_name":"Demo Bank","migration_budget":{"amount_minor":300000000,"currency":"INR"},"migration_deadline":"2027-03-29"}'
+curl -s $B/organization/snapshot -H "$H"
+curl -s -X PATCH $B/suppliers/s1 -H "$H" -H "$J" -d '{"tier":2}'
+```
+
+### CBOM ingestion (Phase 2.2, Rahul)
+The browser parses the CBOM locally and sends only an approved, sanitized request; the raw CBOM is never accepted (400 `raw_cbom_not_accepted`). Details: [CBOM_INGESTION.md](CBOM_INGESTION.md).
+
+| Method & path | Permission | Notes |
+|---|---|---|
+| `POST /suppliers/:id/cbom-ingestions` | graph:write + evidence:write | `CbomIngestionRequest` for an existing supplier in scope → 201 `CbomIngestion` (creates `sanitized_cbom` evidence and supplier-owned crypto assets as `claimed`); 409 `duplicate_artifact` when the same artifact was already ingested under the current ruleset |
+| `GET /suppliers/:id/cbom-ingestions` | graph:read + evidence:read | paginated, newest first |
+| `GET /suppliers/:id/crypto-inventory[?ingestion_id]` | graph:read + evidence:read | the supplier's declared inventory (latest ingestion, or the one named) |
+| `GET /cbom-ingestions/:id` | graph:read + evidence:read | one ingestion; 404 if not in scope |
+
+A CBOM is a supplier **declaration** (`claimed`), not proof of deployment or absence.
 
 **Edge direction.** Orient edges *dependent → dependency* (e.g. service `depends_on` product). `upstream` follows from→to (what the root depends on); `downstream` follows to→from (what depends on the root). Every node is visited once (cycles terminate); `truncated` is true when depth/node limits cut the walk. Stored `evidence_state` values are returned unchanged (never promoted); no edges are inferred. No risk propagation or critical path (Saibal).
 
@@ -104,7 +143,8 @@ curl -s -X POST $B/evidence/stale-check -H "$H" -H "$J" -d '{}'
 | 400 | `validation_failed`, `invalid_json`, `raw_cbom_not_accepted`, `sensitive_content_rejected` |
 | 401 / 403 | `unauthenticated` / `forbidden`, `verification_not_independent` |
 | 404 | `not_found` |
-| 409 | `conflict`, `duplicate_edge`, `invalid_transition`, `version_conflict` |
+| 404 | `organization_not_provisioned` (GET /organization) |
+| 409 | `conflict`, `duplicate_edge`, `invalid_transition`, `version_conflict`, `duplicate_artifact`, `verified_record_locked`, `provenance_locked` |
 | 422 | `invalid_reference`, `evidence_insufficient`, `invalid_initial_state`, `verification_not_allowed` |
 | 413 | `payload_too_large` |
 | 415 | `unsupported_media_type` (multipart, form, text, missing type) |

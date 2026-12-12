@@ -17,9 +17,11 @@ Import types and schemas only from `src/contracts` (never redefine). Interfaces 
 | `EvidenceLifecycle` | **implemented** (state machine, history, stale, contradiction) | `src/repositories/sqliteEvidenceLifecycle.ts` |
 | `EventBus` | **implemented** (in-memory, validated, non-durable) | `src/services/eventBus.ts` |
 | `DiscoveryOrchestrator`, `PassportVerifier` | pending (Nishchal, Phase 3/4) | — |
-| `RecordAssessor` rules, `SupplierIntelligence`, `RiskPropagation`, `CriticalPathAnalyzer`, `ImpactSimulator`, `MigrationOptimizer`, `Reassessor` | **awaiting Saibal** | consume `GraphRepository.getEdges` / `traverse`; subscribe to `supplier_evidence_update` |
-| `CbomAdapter`, `SharingApproval`, `PassportSigner`, `SupplierEvidenceIngestor` | **awaiting Rahul** | ingestor should call `EvidenceLifecycle.record` (never self-assert `verified`) |
-| UI | **awaiting Pranav** | `docs/API_V1.md` (Bearer auth, pagination, error codes) |
+| `RecordAssessor` (crypto assessment engine) | **implemented** (Saibal) | `src/rules/assessRecord.ts`, `src/rules/crypto/`; `docs/ASSESSMENT_ENGINE.md` |
+| `SupplierIntelligence`, `RiskPropagation`, `CriticalPathAnalyzer`, `ImpactSimulator`, `MigrationOptimizer`, `Reassessor` | **not implemented** (interfaces only; roadmap phases 03–07) | consume `GraphRepository.getEdges` / `traverse`; subscribe to `supplier_evidence_update` |
+| CBOM ingestion (browser parsing + `POST /suppliers/:id/cbom-ingestions`) | **implemented** (Rahul) | `src/services/cbomIngestion.ts`, `frontend/src/cbom/`; `docs/CBOM_INGESTION.md` |
+| `SharingApproval`, `PassportSigner`, `SupplierEvidenceIngestor` (as separate modules) | **not implemented** | ingestor should call `EvidenceLifecycle.record` (never self-assert `verified`) |
+| UI | **implemented in demo mode** (Pranav); live mode for overview, onboarding, inventory, suppliers, digital twin and CBOM (Phase 01) | `docs/API_V1.md` (Bearer auth, pagination, error codes) |
 
 Notes for integrators: traversal returns structure only (no risk); `RiskPropagation` must still terminate on cycles. Edge `evidence_state` is stored as given and never promoted. Proposed (not implemented) additive contract: a subject-generic `evidence_updated` event for evidence on business services/organizations.
 
