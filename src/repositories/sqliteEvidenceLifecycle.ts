@@ -5,6 +5,7 @@ import {
 } from '../contracts/index.js';
 import { transaction, type Db } from '../db/database.js';
 import { ApiError } from '../middleware/errors.js';
+import type { Logger } from '../middleware/logger.js';
 import type { EventBus, EvidenceLifecycle } from '../services/boundaries.js';
 import { getDoc, missingIds, nodeExists, nowIso, paged, scope, type Page, type Paged } from './common.js';
 
@@ -41,7 +42,7 @@ const unprocessable = (code: string, message: string, path: string, reason: stri
   new ApiError(422, code, message, [{ path, reason }]);
 
 export class SqliteEvidenceLifecycle implements EvidenceLifecycle {
-  constructor(private readonly db: Db, private readonly bus?: EventBus) {}
+  constructor(private readonly db: Db, private readonly bus?: EventBus, private readonly logger?: Logger) {}
 
   private row(ctx: AccessContext, id: string): { record: EvidenceRecord; version: number } | undefined {
     const r = this.db.prepare('SELECT doc, version FROM evidence WHERE tenant_id = ? AND org_id = ? AND id = ?')
@@ -157,6 +158,14 @@ export class SqliteEvidenceLifecycle implements EvidenceLifecycle {
       if (cur.record.kind === 'qshield_inference' && (to === 'confirmed' || to === 'verified')) {
         throw new ApiError(409, 'invalid_transition', 'Qshield inferences cannot be confirmed or verified; submit observed or claimed evidence.');
       }
+      if (to === 'verified') {
+        // Independent verification: never by a supplier principal, never by the principal that submitted the record.
+        const submitter = this.db.prepare('SELECT actor_id FROM evidence_history WHERE tenant_id = ? AND org_id = ? AND evidence_id = ? AND version = 1')
+          .get(...scope(ctx), evidenceId) as { actor_id: string } | undefined;
+        if (ctx.principal_type === 'supplier' || submitter?.actor_id === ctx.principal_id) {
+          throw new ApiError(403, 'verification_not_independent', 'Evidence must be verified by a principal independent of its submitter.');
+        }
+      }
       const patch: Partial<EvidenceRecord> = to === 'verified'
         ? { verification: { status: 'verified', verified_at: nowIso(), verified_by: ctx.principal_id } }
         : cur.record.verification.status === 'verified' ? { verification: { status: 'unverified' } } : {};
@@ -217,7 +226,13 @@ export class SqliteEvidenceLifecycle implements EvidenceLifecycle {
         event_id: randomUUID(), event_type: 'supplier_evidence_update', schema_version: '1.0', occurred_at: nowIso(),
         tenant_id: ctx.tenant_id, org_id: ctx.org_id, actor_id: ctx.principal_id, payload,
       };
-      await this.bus.publish(event);
+      try {
+        await this.bus.publish(event);
+      } catch (err) {
+        // The state change is already committed; report delivery failure in logs rather than failing the request.
+        this.logger?.error('event_publish_failed', { event_id: event.event_id, event_type: event.event_type,
+          error_name: err instanceof Error ? err.name : 'unknown' });
+      }
     }
   }
 }

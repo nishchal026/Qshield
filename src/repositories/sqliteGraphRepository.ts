@@ -1,6 +1,6 @@
 import {
   BusinessServiceSchema, CryptographicAssetSchema, DependencyEdgeSchema, SupplierProductVersionSchema, SupplierSchema,
-  type AccessContext, type BusinessService, type CryptographicAsset, type DependencyEdge, type NodeRef, type Supplier,
+  type AccessContext, type BusinessService, type EvidenceState, type CryptographicAsset, type DependencyEdge, type NodeRef, type Supplier,
   type SupplierProductVersion,
 } from '../contracts/index.js';
 import { transaction, type Db } from '../db/database.js';
@@ -46,6 +46,18 @@ export class SqliteGraphRepository implements GraphRepository {
 
   private checkEvidenceIds(ctx: AccessContext, ids: readonly string[] | undefined): void {
     if (missingIds(this.db, 'evidence', ctx, ids).length) throw invalidRef('evidence_ids');
+  }
+
+  /** A state stronger than "claimed" must be backed by referenced evidence that is itself at least that strong. */
+  private checkEvidenceStrength(ctx: AccessContext, state: EvidenceState, ids: readonly string[] = []): void {
+    if (state !== 'verified' && state !== 'confirmed') return;
+    const ok = state === 'verified' ? ['verified'] : ['verified', 'confirmed'];
+    const states = ids.map((id) =>
+      (this.db.prepare('SELECT state FROM evidence WHERE tenant_id = ? AND org_id = ? AND id = ?').get(...scope(ctx), id) as { state: string } | undefined)?.state);
+    if (!states.some((s) => s && ok.includes(s))) {
+      throw new ApiError(422, 'evidence_insufficient', `evidence_state "${state}" requires referenced evidence in state ${ok.join(' or ')}.`,
+        [{ path: 'evidence_state', reason: 'not supported by referenced evidence' }]);
+    }
   }
 
   private insert(table: string, ctx: AccessContext, id: string, doc: object, extraCols: Record<string, string | null> = {}): void {
@@ -94,6 +106,7 @@ export class SqliteGraphRepository implements GraphRepository {
       this.ensureOrganization(ctx);
       if (a.owner && (a.owner.kind === 'crypto_asset' || !nodeExists(this.db, ctx, a.owner))) throw invalidRef('owner');
       this.checkEvidenceIds(ctx, a.evidence_ids);
+      this.checkEvidenceStrength(ctx, a.evidence_state, a.evidence_ids);
       this.insert('crypto_assets', ctx, a.id, a, { owner_kind: a.owner?.kind ?? null, owner_id: a.owner?.id ?? null });
       return a;
     });
@@ -134,17 +147,7 @@ export class SqliteGraphRepository implements GraphRepository {
     if (!nodeExists(this.db, ctx, e.from)) throw invalidRef('from');
     if (!nodeExists(this.db, ctx, e.to)) throw invalidRef('to');
     this.checkEvidenceIds(ctx, e.evidence_ids);
-    // A relationship state stronger than "claimed" must be backed by evidence that is itself at least that strong.
-    if (e.evidence_state === 'verified' || e.evidence_state === 'confirmed') {
-      const ok = e.evidence_state === 'verified' ? ['verified'] : ['verified', 'confirmed'];
-      const states = (e.evidence_ids ?? []).map((id) =>
-        (this.db.prepare('SELECT state FROM evidence WHERE tenant_id = ? AND org_id = ? AND id = ?').get(...scope(ctx), id) as { state: string }).state);
-      if (!states.some((s) => ok.includes(s))) {
-        throw new ApiError(422, 'evidence_insufficient',
-          `evidence_state "${e.evidence_state}" requires referenced evidence in state ${ok.join(' or ')}.`,
-          [{ path: 'evidence_state', reason: 'not supported by referenced evidence' }]);
-      }
-    }
+    this.checkEvidenceStrength(ctx, e.evidence_state, e.evidence_ids);
     const dup = this.db.prepare(`SELECT id FROM dependency_edges WHERE tenant_id = ? AND org_id = ? AND from_kind = ? AND from_id = ?
       AND to_kind = ? AND to_id = ? AND relation = ? AND id <> ?`)
       .get(...scope(ctx), e.from.kind, e.from.id, e.to.kind, e.to.id, e.relation, e.id);

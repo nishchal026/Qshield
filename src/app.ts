@@ -65,7 +65,7 @@ export function createApp(deps: AppDeps = {}): Express {
   const v1 = Router();
   v1.use(PROTECTED_V1_PATHS, authenticate(deps.authenticator ?? new ApiKeyAuthenticator([])), privacyGuard);
   v1.use(graphRouter(new SqliteGraphRepository(db)));
-  v1.use(evidenceRouter(new SqliteEvidenceLifecycle(db, events)));
+  v1.use(evidenceRouter(new SqliteEvidenceLifecycle(db, events, logger)));
   app.use('/api/v1', v1);
 
   app.use(notFound);

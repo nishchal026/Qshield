@@ -2,7 +2,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DependencyEdgeSchema, type DomainEvent } from '../src/contracts/index.js';
+import { DependencyEdgeSchema, EvidenceRecordSchema, type DomainEvent } from '../src/contracts/index.js';
+import { SqliteEvidenceLifecycle } from '../src/repositories/sqliteEvidenceLifecycle.js';
 import { migrate, openDatabase } from '../src/db/database.js';
 import { SqliteGraphRepository } from '../src/repositories/sqliteGraphRepository.js';
 import { InMemoryEventBus } from '../src/services/eventBus.js';
@@ -35,6 +36,11 @@ describe('SQLite persistence', () => {
     expect((await second.A.get('/api/v1/evidence/ev1/history')).body.data).toHaveLength(2);
     expect((await second.B.get('/api/v1/suppliers')).body.data).toEqual([]);
     db.close();
+
+    const newer = openDatabase(file);
+    newer.prepare('INSERT INTO schema_migrations (version, applied_at) VALUES (999, ?)').run(new Date().toISOString());
+    newer.close();
+    expect(() => openDatabase(file)).toThrow(/newer than this build/);
   });
 
   it('enforces constraints and scope at the storage layer', async () => {
@@ -72,6 +78,19 @@ describe('InMemoryEventBus', () => {
     tenant_id: 't', org_id: 'o', payload: { tenant_id: 't', org_id: 'o', supplier_id: 's1', evidence_ids: ['e1'], change: 'added' },
     ...over,
   } as DomainEvent);
+
+  it('a failing publisher does not fail a committed evidence write', async () => {
+    const logger = captureLogger();
+    const db = openDatabase(':memory:');
+    const failing = { publish: async () => { throw new Error('down'); }, subscribe: () => () => undefined };
+    const repo = new SqliteGraphRepository(db);
+    const ctx = { tenant_id: 't', org_id: 'o', principal_id: 'u', principal_type: 'user' as const, permissions: [] };
+    repo.createSupplier(ctx, { ...supplier('s1'), tenant_id: 't', org_id: 'o' });
+    const lc = new SqliteEvidenceLifecycle(db, failing, logger);
+    const v = await lc.submit(ctx, EvidenceRecordSchema.parse({ ...evidence('ev1', ['supplier', 's1']), tenant_id: 't', org_id: 'o' }));
+    expect(v.meta.version).toBe(1);
+    expect(logger.lines.join()).toContain('event_publish_failed');
+  });
 
   it('validates events, delivers by type, supports unsubscribe and isolates handler failures', async () => {
     const logger = captureLogger();

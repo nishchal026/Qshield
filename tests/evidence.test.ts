@@ -41,8 +41,12 @@ describe('evidence lifecycle', () => {
     const t1 = await c.A.post('/api/v1/evidence/ev1/transitions', { to: 'observed', reason: 'seen in sanitized scan', expected_version: 1 });
     expect(t1.status).toBe(200);
     expect(t1.body.meta.version).toBe(2);
-    const t2 = await c.A.post('/api/v1/evidence/ev1/transitions', { to: 'verified', reason: 'independent audit' });
-    expect(t2.body.data.verification).toMatchObject({ status: 'verified', verified_by: 'user-a' });
+    const self = await c.A.post('/api/v1/evidence/ev1/transitions', { to: 'verified', reason: 'self check' });
+    expect(self.status).toBe(403);
+    expect(self.body.error.code).toBe('verification_not_independent');
+    expect((await c.as(c.tokens.supplierUser).post('/api/v1/evidence/ev1/transitions', { to: 'verified', reason: 'x' })).status).toBe(403);
+    const t2 = await c.V.post('/api/v1/evidence/ev1/transitions', { to: 'verified', reason: 'independent audit' });
+    expect(t2.body.data.verification).toMatchObject({ status: 'verified', verified_by: 'auditor-a' });
     const stale = await c.A.post('/api/v1/evidence/ev1/transitions', { to: 'claimed', reason: 'downgrade' });
     expect(stale.status).toBe(409);
     expect(stale.body.error.code).toBe('invalid_transition');
@@ -51,7 +55,7 @@ describe('evidence lifecycle', () => {
     expect((await c.B.post('/api/v1/evidence/ev1/transitions', { to: 'stale', reason: 'x' })).status).toBe(404);
     const h = await c.A.get('/api/v1/evidence/ev1/history');
     expect(h.body.data.map((e: { version: number; from_state: string | null; to_state: string; actor_id: string }) =>
-      [e.version, e.from_state, e.to_state, e.actor_id])).toEqual([[1, null, 'claimed', 'user-a'], [2, 'claimed', 'observed', 'user-a'], [3, 'observed', 'verified', 'user-a']]);
+      [e.version, e.from_state, e.to_state, e.actor_id])).toEqual([[1, null, 'claimed', 'user-a'], [2, 'claimed', 'observed', 'user-a'], [3, 'observed', 'verified', 'auditor-a']]);
     expect(h.body.data[0].record.state).toBe('claimed');
     expect(() => c.db.exec("UPDATE evidence_history SET reason = 'tampered'")).toThrow(/append-only/);
     expect(() => c.db.exec('DELETE FROM evidence_history')).toThrow(/append-only/);
@@ -62,7 +66,7 @@ describe('evidence lifecycle', () => {
     await c.A.post('/api/v1/evidence', evidence('inf', ['supplier', 's1'], { kind: 'qshield_inference', state: 'inferred', source: { type: 'qshield' } }));
     expect((await c.A.post('/api/v1/evidence/inf/transitions', { to: 'confirmed', reason: 'x' })).status).toBe(409);
     await c.A.post('/api/v1/evidence/inf/transitions', { to: 'claimed', reason: 'supplier asserted' });
-    expect((await c.A.post('/api/v1/evidence/inf/transitions', { to: 'verified', reason: 'x' })).status).toBe(409);
+    expect((await c.V.post('/api/v1/evidence/inf/transitions', { to: 'verified', reason: 'x' })).status).toBe(409);
   });
 
   it('identifies stale/expired evidence and marks it stale', async () => {
@@ -99,6 +103,7 @@ describe('evidence lifecycle', () => {
     expect(c.events.map((e) => [e.payload.change, e.payload.supplier_id, e.payload.product_version_id ?? null, e.payload.evidence_ids])).toEqual([
       ['added', 's1', 'p1', ['ev1']], ['updated', 's1', 'p1', ['ev1']], ['added', 's1', null, ['ev2']], ['expired', 's1', null, ['ev2']],
     ]);
+    expect(c.events).toHaveLength(4);
     expect(c.events.every((e) => e.tenant_id === 't-a' && e.actor_id === 'user-a' && e.schema_version === '1.0')).toBe(true);
   });
 });

@@ -11,7 +11,7 @@ const ALL: Permission[] = ['graph:read', 'graph:write', 'evidence:read', 'eviden
 
 /** Synthetic principals: two tenants with full graph/evidence rights, a read-only user and a no-graph user. */
 export function v1App(opts: { db?: Db } = {}) {
-  const tokens = { a: generateToken(), b: generateToken(), readonly: generateToken(), none: generateToken(), expired: generateToken() };
+  const tokens = { a: generateToken(), b: generateToken(), readonly: generateToken(), none: generateToken(), expired: generateToken(), verifier: generateToken(), supplierUser: generateToken() };
   const entry = (token: string, tenant: string, org: string, principal: string, permissions: Permission[], extra = {}) =>
     ({ sha256: hashToken(token), tenant_id: tenant, org_id: org, principal_id: principal, principal_type: 'user' as const, permissions, ...extra });
   const authenticator = new ApiKeyAuthenticator([
@@ -19,6 +19,8 @@ export function v1App(opts: { db?: Db } = {}) {
     entry(tokens.b, 't-b', 'org-b', 'user-b', ALL),
     entry(tokens.readonly, 't-a', 'org-a', 'viewer-a', ['graph:read', 'evidence:read']),
     entry(tokens.none, 't-a', 'org-a', 'assessor-a', ['assessment:run']),
+    entry(tokens.verifier, 't-a', 'org-a', 'auditor-a', ALL),
+    { ...entry(tokens.supplierUser, 't-a', 'org-a', 'supplier-user-a', ALL), principal_type: 'supplier' as const },
     entry(tokens.expired, 't-a', 'org-a', 'old-a', ALL, { expires_at: '2020-01-01T00:00:00Z' }),
   ]);
   const db = opts.db ?? openDatabase(':memory:');
@@ -31,7 +33,7 @@ export function v1App(opts: { db?: Db } = {}) {
     get: (path: string) => request(app).get(path).set('Authorization', `Bearer ${token}`),
     post: (path: string, body: unknown) => request(app).post(path).set('Authorization', `Bearer ${token}`).send(body as object),
   });
-  return { app, db, bus, events, logger, tokens, A: as(tokens.a), B: as(tokens.b), as };
+  return { app, db, bus, events, logger, tokens, A: as(tokens.a), B: as(tokens.b), V: as(tokens.verifier), as };
 }
 
 export const supplier = (id: string, extra = {}) => ({ id, alias: `Supplier ${id}`, ...extra });

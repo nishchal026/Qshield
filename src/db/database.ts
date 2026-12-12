@@ -59,6 +59,8 @@ export function migrate(db: Db): void {
   db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)');
   const row = db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number | null } | undefined;
   const current = row?.v ?? 0;
+  const latest = MIGRATIONS.at(-1)?.version ?? 0;
+  if (current > latest) throw new Error(`Database schema v${current} is newer than this build (v${latest}); refusing to start.`);
   for (const m of MIGRATIONS) {
     if (m.version <= current) continue;
     transaction(db, () => {
@@ -72,9 +74,14 @@ export function migrate(db: Db): void {
 export function openDatabase(path: string): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path, { enableForeignKeyConstraints: true });
-  db.exec('PRAGMA busy_timeout = 5000');
-  if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
-  migrate(db);
+  try {
+    db.exec('PRAGMA busy_timeout = 5000');
+    if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
+    migrate(db);
+  } catch (err) {
+    db.close(); // do not leak a locked handle when startup fails
+    throw err;
+  }
   return db;
 }
 

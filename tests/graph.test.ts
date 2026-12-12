@@ -32,6 +32,9 @@ describe('graph registration', () => {
     expect((await c.A.get('/api/v1/business-services/svc')).body.data.business_impact.level).toBe('high');
     const ca = await c.A.post('/api/v1/crypto-assets', { id: 'ca1', owner: { kind: 'product_version', id: 'p1' }, algorithm: 'RSA', key_size_bits: 2048, evidence_state: 'observed' });
     expect(ca.status).toBe(201);
+    const fake = await c.A.post('/api/v1/crypto-assets', { id: 'ca2', algorithm: 'ML-KEM-768', evidence_state: 'verified' });
+    expect(fake.status).toBe(422);
+    expect(fake.body.error.code).toBe('evidence_insufficient');
     expect((await c.A.get('/api/v1/crypto-assets/ca1')).body.data.algorithm).toBe('RSA');
     const list = await c.A.get('/api/v1/suppliers?limit=2');
     expect(list.body.data).toHaveLength(2);
@@ -102,7 +105,7 @@ describe('dependency edges', () => {
     expect(bad.body.error.code).toBe('evidence_insufficient');
     await c.A.post('/api/v1/evidence', evidence('ev1', ['supplier', 's9']));
     expect((await c.A.post('/api/v1/graph/edges', edge('v1', ['supplier', 's1'], ['supplier', 's9'], { evidence_state: 'confirmed', evidence_ids: ['ev1'] }))).status).toBe(422);
-    await c.A.post('/api/v1/evidence/ev1/transitions', { to: 'verified', reason: 'checked contract annex' });
+    await c.V.post('/api/v1/evidence/ev1/transitions', { to: 'verified', reason: 'checked contract annex' });
     expect((await c.A.post('/api/v1/graph/edges', edge('v1', ['supplier', 's1'], ['supplier', 's9'], { evidence_state: 'verified', evidence_ids: ['ev1'] }))).status).toBe(201);
   });
 

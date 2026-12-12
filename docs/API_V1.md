@@ -52,7 +52,7 @@ Bodies are the v1 contract schemas **minus `tenant_id`/`org_id`** (server-assign
 | `POST /suppliers` · `GET /suppliers` · `GET /suppliers/:id` | graph:write / graph:read | `Supplier`; evidence_ids must exist in scope |
 | `POST/GET /product-versions`, `GET /product-versions/:id` | same | `SupplierProductVersion`; `supplier_id` must exist (422 `invalid_reference`) |
 | `POST/GET /business-services`, `GET /business-services/:id` | same | `BusinessService` |
-| `POST/GET /crypto-assets`, `GET /crypto-assets/:id` | same | `CryptographicAsset` (sanitized tokens only); `owner` must exist |
+| `POST/GET /crypto-assets`, `GET /crypto-assets/:id` | same | `CryptographicAsset` (sanitized tokens only); `owner` must exist; `confirmed`/`verified` `evidence_state` needs matching evidence (422 `evidence_insufficient`) |
 | `POST /graph/edges` | graph:write | `DependencyEdge`. 201; 409 `conflict` (id) / `duplicate_edge` (same from, to, relation); 422 `invalid_reference` (missing or cross-tenant node/evidence); 400 self-loop or `uses_crypto` → non-asset; 422 `evidence_insufficient` if `evidence_state` is `confirmed`/`verified` without referenced evidence in that state |
 | `GET /graph/edges[?node_kind&node_id&direction=in\|out\|both]` | graph:read | paginated |
 | `GET /graph/nodes[?kind]` | graph:read | all nodes incl. disconnected and the caller's implicit organization node: `{kind,id,alias}` |
@@ -79,7 +79,7 @@ Bodies are the v1 contract schemas **minus `tenant_id`/`org_id`** (server-assign
 | contradictory | claimed, observed, confirmed, verified, stale |
 | stale | claimed, observed, confirmed, verified |
 
-`→ verified` records `verification.verified_by` = principal and `verified_at`. `qshield_inference` evidence can never become confirmed/verified. Submitting evidence with `contradicts:[ids]` marks it and the referenced records `contradictory`. `supersedes`/`contradicts` must reference evidence in scope. Each change publishes `supplier_evidence_update` (see Architecture).
+`→ verified` must be done by a principal independent of the submitter (not the version-1 actor, not `principal_type: supplier`; else 403 `verification_not_independent`) and records `verification.verified_by` and `verified_at`. `qshield_inference` evidence can never become confirmed/verified. Submitting evidence with `contradicts:[ids]` marks it and the referenced records `contradictory`. `supersedes`/`contradicts` must reference evidence in scope. Each change publishes `supplier_evidence_update` (see Architecture).
 
 ```bash
 B=http://127.0.0.1:3000/api/v1; H="Authorization: Bearer $TOKEN"; J='Content-Type: application/json'
@@ -102,7 +102,7 @@ curl -s -X POST $B/evidence/stale-check -H "$H" -H "$J" -d '{}'
 | Status | code |
 |---|---|
 | 400 | `validation_failed`, `invalid_json`, `raw_cbom_not_accepted`, `sensitive_content_rejected` |
-| 401 / 403 | `unauthenticated` / `forbidden` |
+| 401 / 403 | `unauthenticated` / `forbidden`, `verification_not_independent` |
 | 404 | `not_found` |
 | 409 | `conflict`, `duplicate_edge`, `invalid_transition`, `version_conflict` |
 | 422 | `invalid_reference`, `evidence_insufficient`, `invalid_initial_state`, `verification_not_allowed` |
