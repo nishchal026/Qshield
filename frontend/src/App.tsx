@@ -11,11 +11,11 @@ import { QuantumRisk } from "./pages/QuantumRisk";
 import { MigrationBlockers } from "./pages/MigrationBlockers";
 import { ImpactSimulation } from "./pages/ImpactSimulation";
 import { MigrationCommandCentre } from "./pages/MigrationCommandCentre";
+import { QuantumPassport } from "./pages/QuantumPassport";
+import { SupplierTrustNetwork } from "./pages/SupplierTrustNetwork";
+import { EvidenceRequests } from "./pages/EvidenceRequests";
 
 const pages = [
-  { path: "/passport", title: "Quantum Readiness Passport", description: "Product PQC capabilities, evidence and signatures." },
-  { path: "/trust-network", title: "Supplier Trust Network", description: "Invitations, evidence sharing and reusable Passports." },
-  { path: "/evidence", title: "Evidence Requests", description: "Scope, collect and review shared cryptographic evidence." },
   { path: "/threat-radar", title: "Threat Intelligence Radar", description: "Emerging quantum threats and relevant advisories." },
   { path: "/action-centre", title: "Action Centre", description: "Prioritized next steps and assigned actions." },
   { path: "/reports", title: "Reports & Audit History", description: "Reports, decisions and audit records." },
@@ -36,6 +36,9 @@ export default function App() {
         <Route path="/blockers" element={<MigrationBlockers />} />
         <Route path="/simulation" element={<ImpactSimulation />} />
         <Route path="/command-centre" element={<MigrationCommandCentre />} />
+        <Route path="/passport" element={<QuantumPassport />} />
+        <Route path="/trust-network" element={<SupplierTrustNetwork />} />
+        <Route path="/evidence" element={<EvidenceRequests />} />
         {pages.map((page) => (
           <Route
             key={page.path}

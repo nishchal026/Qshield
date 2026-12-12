@@ -29,12 +29,12 @@ export function CryptographicDigitalTwin() {
     snapshot.businessServices.forEach((service, index) => nodes.push({ id: service.id, name: service.name, type: "service", x: 1040, y: 70 + index * 150, detail: `${service.criticality} · ${service.owner}`, risk: service.criticality === "critical" ? "blocked" : "partial", confidence: "inferred" }));
     const edges: Edge[] = snapshot.suppliers.map((supplier) => ({ id: `org-${supplier.id}`, source: snapshot.organization.id, target: supplier.id, status: "confirmed" }));
     edges.push(...snapshot.dependencies.map((dependency) => ({ id: dependency.id, source: dependency.sourceId, target: dependency.targetId, status: dependency.status, critical: dependency.critical })));
-    snapshot.assets.forEach((asset) => { if (asset.supplierId) edges.push({ id: `asset-${asset.id}`, source: asset.supplierId, target: asset.id, status: asset.evidenceStatus === "inferred" ? "inferred" : "confirmed", critical: asset.exposure === "confirmed" }); });
+    snapshot.assets.forEach((asset) => { if (asset.supplierId) edges.push({ id: `asset-${asset.id}`, source: asset.id, target: asset.supplierId, status: asset.evidenceStatus === "inferred" ? "inferred" : "confirmed", critical: asset.exposure === "confirmed" }); });
     (snapshot.applications ?? []).forEach((application) => {
-      application.productIds.forEach((id) => edges.push({ id: `app-product-${id}-${application.id}`, source: id, target: application.id, status: "confirmed", critical: application.criticality === "critical" }));
-      application.assetIds.forEach((id) => edges.push({ id: `app-asset-${id}-${application.id}`, source: id, target: application.id, status: "inferred", critical: application.criticality === "critical" }));
+      application.productIds.forEach((id) => edges.push({ id: `app-product-${id}-${application.id}`, source: application.id, target: id, status: "confirmed", critical: application.criticality === "critical" }));
+      application.assetIds.forEach((id) => edges.push({ id: `app-asset-${id}-${application.id}`, source: application.id, target: id, status: "inferred", critical: application.criticality === "critical" }));
     });
-    snapshot.businessServices.forEach((service) => service.dependencyIds.forEach((id) => { if (nodes.some((node) => node.id === id)) edges.push({ id: `service-${id}-${service.id}`, source: id, target: service.id, status: "confirmed", critical: service.criticality === "critical" }); }));
+    snapshot.businessServices.forEach((service) => service.dependencyIds.forEach((id) => { if (nodes.some((node) => node.id === id)) edges.push({ id: `service-${id}-${service.id}`, source: service.id, target: id, status: "confirmed", critical: service.criticality === "critical" }); }));
     return { nodes, edges };
   }, [snapshot]);
 
@@ -53,7 +53,7 @@ export function CryptographicDigitalTwin() {
     const upstream = new Set<string>([selected]); const downstream = new Set<string>([selected]); let changed = true;
     while (changed) {
       changed = false;
-      graph.edges.forEach((edge) => { if (upstream.has(edge.target) && !upstream.has(edge.source)) { upstream.add(edge.source); changed = true; } if (downstream.has(edge.source) && !downstream.has(edge.target)) { downstream.add(edge.target); changed = true; } });
+      graph.edges.forEach((edge) => { if (upstream.has(edge.source) && !upstream.has(edge.target)) { upstream.add(edge.target); changed = true; } if (downstream.has(edge.target) && !downstream.has(edge.source)) { downstream.add(edge.source); changed = true; } });
     }
     return { upstream, downstream };
   }, [selected, graph.edges]);

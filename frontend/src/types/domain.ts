@@ -127,6 +127,53 @@ export interface QuantumPassport {
   evidenceIds: string[];
   migrationCommitment: string;
   fictional: true;
+  passportId?: string;
+  supplierId?: string;
+  productVersion?: string;
+  assessmentScope?: string;
+  pqcReadiness?: "ready" | "partial" | "unknown";
+  evidenceConfidence?: "high" | "medium" | "low" | "unknown";
+  cbomReferences?: string[];
+  revocationStatus?: "active" | "revoked" | "superseded";
+  verificationState?: "valid" | "tampered" | "expired" | "untrusted" | "revoked";
+  supersededBy?: string;
+  versionHistory?: { version: string; issuedAt: string; status: string }[];
+}
+
+export type EvidenceRequestStatus = "pending" | "completed" | "rejected" | "expired";
+
+export interface EvidenceRequest {
+  id: string;
+  supplierId: string;
+  enterpriseId: string;
+  title: string;
+  evidenceType: string;
+  status: EvidenceRequestStatus;
+  dueAt: string;
+  createdAt: string;
+  responseSummary?: string;
+  approvedSharing: boolean;
+  fictional: true;
+}
+
+export interface TrustShare {
+  id: string;
+  supplierId: string;
+  enterpriseId: string;
+  scope: "CBOM summary" | "PQC capability" | "migration commitment";
+  status: "active" | "revoked";
+  approvedAt: string;
+  revokedAt?: string;
+  fictional: true;
+}
+
+export interface TrustInvitation {
+  id: string;
+  supplierId: string;
+  enterpriseId: string;
+  status: "invited" | "accepted" | "declined";
+  sentAt: string;
+  fictional: true;
 }
 
 export interface OrganizationSnapshot {
@@ -145,6 +192,9 @@ export interface OrganizationSnapshot {
   dataStatus: "available" | "empty" | "unsupported";
   discoveryFindings?: DiscoveryFinding[];
   applications?: Application[];
+  evidenceRequests?: EvidenceRequest[];
+  trustShares?: TrustShare[];
+  trustInvitations?: TrustInvitation[];
 }
 
 export interface Application {

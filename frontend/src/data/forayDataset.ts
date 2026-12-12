@@ -51,12 +51,12 @@ export const forayDataset: OrganizationSnapshot = {
     { id: "svc-settlements", name: "Treasury Settlements", criticality: "critical", owner: "Treasury Operations", dependencyIds: ["prd-ledger-02", "prd-core-04"], impactIfDelayed: "Settlement processing could miss regulatory windows." },
   ],
   dependencies: [
-    { id: "dep-1", sourceId: "sup-nimbus", targetId: "prd-ledger-02", sourceType: "supplier", targetType: "product", status: "confirmed", critical: true, label: "supplies" },
-    { id: "dep-2", sourceId: "prd-ledger-02", targetId: "svc-settlements", sourceType: "product", targetType: "service", status: "confirmed", critical: true, label: "supports" },
-    { id: "dep-3", sourceId: "sup-helix", targetId: "prd-hsm-01", sourceType: "supplier", targetType: "product", status: "confirmed", critical: true, label: "supplies" },
-    { id: "dep-4", sourceId: "prd-hsm-01", targetId: "svc-payments", sourceType: "product", targetType: "service", status: "confirmed", critical: true, label: "blocks" },
-    { id: "dep-5", sourceId: "sup-cipher", targetId: "prd-net-03", sourceType: "supplier", targetType: "product", status: "inferred", critical: false, label: "likely supplies" },
-    { id: "dep-6", sourceId: "prd-net-03", targetId: "svc-portal", sourceType: "product", targetType: "service", status: "inferred", critical: false, label: "likely supports" },
+    { id: "dep-1", sourceId: "prd-ledger-02", targetId: "sup-nimbus", sourceType: "product", targetType: "supplier", status: "confirmed", critical: true, label: "depends on" },
+    { id: "dep-2", sourceId: "svc-settlements", targetId: "prd-ledger-02", sourceType: "service", targetType: "product", status: "confirmed", critical: true, label: "depends on" },
+    { id: "dep-3", sourceId: "prd-hsm-01", targetId: "sup-helix", sourceType: "product", targetType: "supplier", status: "confirmed", critical: true, label: "depends on" },
+    { id: "dep-4", sourceId: "svc-payments", targetId: "prd-hsm-01", sourceType: "service", targetType: "product", status: "confirmed", critical: true, label: "blocked by" },
+    { id: "dep-5", sourceId: "prd-net-03", targetId: "sup-cipher", sourceType: "product", targetType: "supplier", status: "inferred", critical: false, label: "likely depends on" },
+    { id: "dep-6", sourceId: "svc-portal", targetId: "prd-net-03", sourceType: "service", targetType: "product", status: "inferred", critical: false, label: "likely depends on" },
   ],
   migrationTasks: [
     { id: "task-hsm", title: "Deploy PQC-capable HSM firmware", supplierId: "sup-helix", productId: "prd-hsm-01", status: "blocked", plannedStart: "2027-01-01", plannedEnd: "2030-06-30", blockerReason: "Illustrative supplier firmware availability slips to 2030.", evidenceRequired: true, costUsd: 6_200_000, responsibleTeam: "Cryptographic Infrastructure" },
@@ -64,7 +64,7 @@ export const forayDataset: OrganizationSnapshot = {
     { id: "task-tls", title: "Upgrade customer portal TLS profiles", supplierId: "sup-cipher", status: "planned", plannedStart: "2027-03-01", plannedEnd: "2028-09-30", evidenceRequired: true, costUsd: 1_700_000, responsibleTeam: "Digital Channels" },
   ],
   passports: [
-    { id: "passport-ledger", productId: "prd-ledger-02", issuer: "Fictional Nimbus Certification Authority", signatureStatus: "valid", issuedAt: "2026-08-01", expiresAt: "2028-08-01", capabilities: ["ML-KEM-768", "ML-DSA-65"], evidenceIds: ["ev-cbom-1"], migrationCommitment: "PQC gateway updates committed for 2028.", fictional: true },
+    { id: "passport-ledger", passportId: "QRP-FNB-2026-0042", supplierId: "sup-nimbus", productId: "prd-ledger-02", productVersion: "2.6", issuer: "Fictional Nimbus Certification Authority", signatureStatus: "valid", issuedAt: "2026-08-01", expiresAt: "2028-08-01", capabilities: ["ML-KEM-768", "ML-DSA-65"], evidenceIds: ["ev-cbom-1"], migrationCommitment: "PQC gateway updates committed for 2028.", assessmentScope: "Authorized CBOM and evidence summary", pqcReadiness: "partial", evidenceConfidence: "medium", cbomReferences: ["CBOM-FNB-NIMBUS-001"], revocationStatus: "active", verificationState: "valid", versionHistory: [{ version: "1.0", issuedAt: "2026-08-01", status: "Superseded" }, { version: "1.1", issuedAt: "2026-10-01", status: "Active" }], fictional: true },
   ],
   projectedCompletion: "2030-06-30",
   projectedCostUsd: 12_700_000,
@@ -74,4 +74,16 @@ export const forayDataset: OrganizationSnapshot = {
     "Reconcile the contradictory Helix HSM capability claim.",
   ],
   dataStatus: "available",
+  evidenceRequests: [
+    { id: "req-hsm-cbom", supplierId: "sup-helix", enterpriseId: "org-foray", title: "PQC firmware CBOM", evidenceType: "CBOM summary", status: "pending", dueAt: "2026-12-31", createdAt: "2026-10-16", approvedSharing: false, fictional: true },
+    { id: "req-nimbus-pqc", supplierId: "sup-nimbus", enterpriseId: "org-foray", title: "Migration commitment evidence", evidenceType: "Supplier commitment", status: "completed", dueAt: "2026-10-31", createdAt: "2026-09-18", responseSummary: "Fictional approved PQC migration commitment.", approvedSharing: true, fictional: true },
+  ],
+  trustShares: [
+    { id: "share-nimbus-foray", supplierId: "sup-nimbus", enterpriseId: "org-foray", scope: "CBOM summary", status: "active", approvedAt: "2026-09-20", fictional: true },
+    { id: "share-nimbus-altbank", supplierId: "sup-nimbus", enterpriseId: "ent-altbank", scope: "PQC capability", status: "active", approvedAt: "2026-09-22", fictional: true },
+  ],
+  trustInvitations: [
+    { id: "invite-helix-foray", supplierId: "sup-helix", enterpriseId: "org-foray", status: "accepted", sentAt: "2026-08-12", fictional: true },
+    { id: "invite-sentinel-foray", supplierId: "sup-sentinel", enterpriseId: "org-foray", status: "invited", sentAt: "2026-10-10", fictional: true },
+  ],
 };
