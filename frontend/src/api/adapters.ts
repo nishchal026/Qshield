@@ -7,6 +7,10 @@ const receivedAt = () => new Date().toISOString();
 
 export const mockAdapter: QshieldApiAdapter = {
   mode: "mock",
+  async getHealth() {
+    await Promise.resolve();
+    return { data: { status: "healthy" as const }, mode: "mock" as const, stale: false, receivedAt: receivedAt() };
+  },
   async getOrganizationSnapshot() {
     await Promise.resolve();
     const data = JSON.parse(JSON.stringify(forayDataset)) as OrganizationSnapshot;
@@ -70,6 +74,12 @@ export const mockAdapter: QshieldApiAdapter = {
 
 export const realAdapter: QshieldApiAdapter = {
   mode: "real",
+  async getHealth() {
+    const response = await fetch("/health", { credentials: "include" });
+    if (!response.ok) throw new Error(`Health request failed (${response.status})`);
+    const data = await response.json() as { status: "healthy" | "degraded" | "unavailable" };
+    return { data, mode: "real", stale: false, receivedAt: receivedAt() };
+  },
   async getOrganizationSnapshot() {
     const response = await fetch("/api/v1/organization/snapshot", { credentials: "include" });
     if (!response.ok) throw new Error(`Snapshot request failed (${response.status})`);

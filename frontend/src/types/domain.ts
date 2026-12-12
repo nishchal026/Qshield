@@ -195,6 +195,8 @@ export interface OrganizationSnapshot {
   evidenceRequests?: EvidenceRequest[];
   trustShares?: TrustShare[];
   trustInvitations?: TrustInvitation[];
+  threatEvents?: ThreatEvent[];
+  actionTasks?: ActionTask[];
 }
 
 export interface Application {
@@ -204,4 +206,41 @@ export interface Application {
   criticality: "critical" | "high" | "medium" | "low";
   productIds: string[];
   assetIds: string[];
+}
+
+export type ThreatSeverity = "critical" | "high" | "medium" | "low";
+export type ActionStatus = "open" | "in-progress" | "resolved" | "dismissed";
+
+export interface ThreatEvent {
+  id: string;
+  title: string;
+  severity: ThreatSeverity;
+  category: "supplier-roadmap" | "vulnerability" | "deprecated-crypto" | "pqc-readiness" | "passport" | "evidence" | "blocker";
+  scope: "general-advisory" | "organizational-exposure";
+  confidence: EvidenceStatus;
+  source: string;
+  timestamp: string;
+  supplierId?: string;
+  productId?: string;
+  assetId?: string;
+  serviceId?: string;
+  detail: string;
+  recommendedAction: string;
+  fictional: true;
+}
+
+export interface ActionTask {
+  id: string;
+  title: string;
+  priority: "critical" | "high" | "medium" | "low";
+  category: string;
+  owner: string;
+  dueAt: string;
+  status: ActionStatus;
+  supplierId?: string;
+  assetId?: string;
+  evidenceIds: string[];
+  link: string;
+  sourceEventId?: string;
+  fictional: true;
 }

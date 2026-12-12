@@ -17,6 +17,7 @@ export interface QshieldApiAdapter extends FutureAssessmentApi {
 }
 
 export interface FutureAssessmentApi {
+  getHealth?(): Promise<ApiResult<{ status: "healthy" | "degraded" | "unavailable" }>>;
   assessRisk?(): Promise<ApiResult<RiskAssessment>>;
   getBlastRadius?(scopeId: string): Promise<ApiResult<BlastRadiusResult>>;
   getCriticalPath?(scopeId: string): Promise<ApiResult<CriticalPathResult>>;

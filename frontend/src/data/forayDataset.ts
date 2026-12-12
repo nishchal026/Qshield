@@ -86,4 +86,13 @@ export const forayDataset: OrganizationSnapshot = {
     { id: "invite-helix-foray", supplierId: "sup-helix", enterpriseId: "org-foray", status: "accepted", sentAt: "2026-08-12", fictional: true },
     { id: "invite-sentinel-foray", supplierId: "sup-sentinel", enterpriseId: "org-foray", status: "invited", sentAt: "2026-10-10", fictional: true },
   ],
+  threatEvents: [
+    { id: "thr-hsm-blocker", title: "Helix HSM firmware roadmap slips to 2030", severity: "critical", category: "supplier-roadmap", scope: "organizational-exposure", confidence: "verified", source: "Fictional supplier roadmap update", timestamp: "2026-10-16T09:30:00Z", supplierId: "sup-helix", productId: "prd-hsm-01", assetId: "asset-hsm", serviceId: "svc-payments", detail: "PQC-capable HSM firmware remains unavailable until June 2030 in the demonstration model.", recommendedAction: "Qualify a replacement supplier or acceleration plan.", fictional: true },
+    { id: "thr-rsa-advisory", title: "RSA-2048 migration advisory", severity: "high", category: "deprecated-crypto", scope: "general-advisory", confidence: "confirmed", source: "Fictional PQC advisory feed", timestamp: "2026-10-14T12:00:00Z", assetId: "asset-rsa", detail: "Long-lived RSA signatures should be prioritized for cryptographic inventory review.", recommendedAction: "Review the Banking RSA Signing Estate and associated evidence.", fictional: true },
+    { id: "thr-sentinel-evidence", title: "SentinelSecure evidence remains unknown", severity: "medium", category: "evidence", scope: "organizational-exposure", confidence: "unknown", source: "Evidence lifecycle", timestamp: "2026-10-12T08:15:00Z", supplierId: "sup-sentinel", detail: "No approved fictional evidence has been received from the supplier.", recommendedAction: "Send a scoped evidence request.", fictional: true },
+  ],
+  actionTasks: [
+    { id: "act-hsm-replacement", title: "Qualify replacement or accelerated HSM migration", priority: "critical", category: "Migration blocker", owner: "Cryptographic Infrastructure", dueAt: "2027-03-31", status: "open", supplierId: "sup-helix", assetId: "asset-hsm", evidenceIds: ["ev-hsm-1"], link: "/blockers", fictional: true },
+    { id: "act-sentinel-evidence", title: "Request SentinelSecure PQC evidence", priority: "high", category: "Evidence", owner: "Supplier Risk", dueAt: "2026-12-31", status: "open", supplierId: "sup-sentinel", evidenceIds: ["ev-sentinel-1"], link: "/evidence", fictional: true },
+  ],
 };

@@ -14,12 +14,12 @@ import { MigrationCommandCentre } from "./pages/MigrationCommandCentre";
 import { QuantumPassport } from "./pages/QuantumPassport";
 import { SupplierTrustNetwork } from "./pages/SupplierTrustNetwork";
 import { EvidenceRequests } from "./pages/EvidenceRequests";
+import { ThreatRadar } from "./pages/ThreatRadar";
+import { ActionCentre } from "./pages/ActionCentre";
+import { Reports } from "./pages/Reports";
+import { PrivacySettings } from "./pages/PrivacySettings";
 
 const pages = [
-  { path: "/threat-radar", title: "Threat Intelligence Radar", description: "Emerging quantum threats and relevant advisories." },
-  { path: "/action-centre", title: "Action Centre", description: "Prioritized next steps and assigned actions." },
-  { path: "/reports", title: "Reports & Audit History", description: "Reports, decisions and audit records." },
-  { path: "/privacy", title: "Privacy & Settings", description: "Branding, evidence consent and workspace controls." },
 ];
 
 export default function App() {
@@ -39,6 +39,10 @@ export default function App() {
         <Route path="/passport" element={<QuantumPassport />} />
         <Route path="/trust-network" element={<SupplierTrustNetwork />} />
         <Route path="/evidence" element={<EvidenceRequests />} />
+        <Route path="/threat-radar" element={<ThreatRadar />} />
+        <Route path="/action-centre" element={<ActionCentre />} />
+        <Route path="/reports" element={<Reports />} />
+        <Route path="/privacy" element={<PrivacySettings />} />
         {pages.map((page) => (
           <Route
             key={page.path}
