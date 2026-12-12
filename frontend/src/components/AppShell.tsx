@@ -143,7 +143,7 @@ export function AppShell() {
           <div className="topbar-actions">
             <button className="environment-button" type="button">
               <span className="status-dot" />
-              {apiMode === "mock" ? "Demo Environment" : "Production"}
+              {apiMode === "mock" ? "Demo Environment" : "Live — no demo fallback"}
             </button>
             <button className="icon-button" type="button" aria-label="Notifications">
               <Bell size={18} />

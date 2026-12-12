@@ -17,12 +17,49 @@ export interface QshieldApiAdapter extends FutureAssessmentApi {
 }
 
 export interface FutureAssessmentApi {
-  getHealth?(): Promise<ApiResult<{ status: "healthy" | "degraded" | "unavailable" }>>;
+  getHealth?(): Promise<ApiResult<HealthResponse>>;
+  assess?(): Promise<ApiResult<AssessmentResponse>>;
+  assessRecords?(request: AssessmentRequest): Promise<ApiResult<AssessmentResponse>>;
   assessRisk?(): Promise<ApiResult<RiskAssessment>>;
   getBlastRadius?(scopeId: string): Promise<ApiResult<BlastRadiusResult>>;
   getCriticalPath?(scopeId: string): Promise<ApiResult<CriticalPathResult>>;
   simulateImpact?(scenario: SimulationScenario): Promise<ApiResult<SimulationResult>>;
   optimizeMigration?(constraints: unknown): Promise<unknown>;
+}
+
+export type EvidenceAssurance = "capability" | "declared" | "used" | "observed";
+
+export interface AssessmentRecord {
+  record_id: string;
+  component_id: string;
+  algorithm: string;
+  key_size_bits?: number;
+  curve?: string;
+  purpose?: string;
+  evidence_assurance?: EvidenceAssurance;
+}
+
+export interface AssessmentRequest {
+  records: AssessmentRecord[];
+}
+
+export interface AssessmentResult {
+  record_id: string;
+  component_id: string;
+  status: "not_assessed" | "assessed" | "insufficient_data";
+  priority: "low" | "medium" | "high" | null;
+  reason: string;
+  recommended_action: string | null;
+}
+
+export interface AssessmentResponse {
+  results: AssessmentResult[];
+}
+
+export interface HealthResponse {
+  status: "ok";
+  service: string;
+  contract_version: string;
 }
 
 export interface SimulationScenario {

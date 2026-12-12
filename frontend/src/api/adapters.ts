@@ -1,6 +1,6 @@
 import { forayDataset } from "../data/forayDataset";
 import type { Organization, OrganizationSnapshot } from "../types/domain";
-import type { ApiResult, BlastRadiusResult, CriticalPathResult, QshieldApiAdapter, RiskAssessment, SimulationResult, SimulationScenario } from "./types";
+import type { ApiResult, AssessmentRequest, AssessmentResponse, BlastRadiusResult, CriticalPathResult, QshieldApiAdapter, RiskAssessment, SimulationResult, SimulationScenario } from "./types";
 import { calculateImpact } from "../simulation/impactEngine";
 
 const receivedAt = () => new Date().toISOString();
@@ -9,7 +9,7 @@ export const mockAdapter: QshieldApiAdapter = {
   mode: "mock",
   async getHealth() {
     await Promise.resolve();
-    return { data: { status: "healthy" as const }, mode: "mock" as const, stale: false, receivedAt: receivedAt() };
+    return { data: { status: "ok" as const, service: "qshield-demo", contract_version: "1.0.0" }, mode: "mock" as const, stale: false, receivedAt: receivedAt() };
   },
   async getOrganizationSnapshot() {
     await Promise.resolve();
@@ -19,7 +19,9 @@ export const mockAdapter: QshieldApiAdapter = {
       try { Object.assign(data, JSON.parse(savedSnapshot) as OrganizationSnapshot); } catch { /* keep fixture */ }
     }
     const saved = localStorage.getItem("qshield:onboarding");
-    if (saved) data.organization = { ...data.organization, ...JSON.parse(saved) as Organization };
+    if (saved) {
+      try { data.organization = { ...data.organization, ...JSON.parse(saved) as Organization }; } catch { /* keep fixture */ }
+    }
     return { data, mode: "mock", stale: false, receivedAt: receivedAt() };
   },
   async saveOrganizationOnboarding(organization: Organization) {
@@ -49,6 +51,24 @@ export const mockAdapter: QshieldApiAdapter = {
       knownPaths: [["Helix HSM Works", "Helix HSM Firmware 7.4", "Payments Authorization API", "Real-Time Payments"]], fictional: true,
     } };
   },
+  async assessRecords(request: AssessmentRequest): Promise<ApiResult<AssessmentResponse>> {
+    await Promise.resolve();
+    return {
+      mode: "mock",
+      stale: false,
+      receivedAt: receivedAt(),
+      data: {
+        results: request.records.map((record) => ({
+          record_id: record.record_id,
+          component_id: record.component_id,
+          status: "not_assessed",
+          priority: null,
+          reason: "Assessment rules are pending.",
+          recommended_action: null,
+        })),
+      },
+    };
+  },
   async getBlastRadius(scopeId: string): Promise<ApiResult<BlastRadiusResult>> {
     await Promise.resolve();
     return { mode: "mock", stale: false, receivedAt: receivedAt(), data: {
@@ -72,73 +92,109 @@ export const mockAdapter: QshieldApiAdapter = {
   },
 };
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") || "http://localhost:3000";
+const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/;
+const ASSURANCE_VALUES = new Set(["capability", "declared", "used", "observed"]);
+
+function sanitizeAssessmentRequest(request: AssessmentRequest): AssessmentRequest {
+  if (!request.records.length || request.records.length > 1000) {
+    throw new Error("Assessment requests must contain between 1 and 1000 records.");
+  }
+  const recordIds = new Set<string>();
+  const records = request.records.map((record) => {
+    if (!ID_PATTERN.test(record.record_id) || !ID_PATTERN.test(record.component_id) || !TOKEN_PATTERN.test(record.algorithm)) {
+      throw new Error("Assessment payload contains invalid identifier or algorithm values.");
+    }
+    if (recordIds.has(record.record_id)) throw new Error("Assessment payload contains duplicate record identifiers.");
+    recordIds.add(record.record_id);
+    if (record.key_size_bits !== undefined && (!Number.isInteger(record.key_size_bits) || record.key_size_bits <= 0 || record.key_size_bits > 1_000_000)) {
+      throw new Error("Assessment key size is outside the supported range.");
+    }
+    if (record.curve !== undefined && !TOKEN_PATTERN.test(record.curve)) throw new Error("Assessment payload contains an invalid curve.");
+    if (record.purpose !== undefined && !TOKEN_PATTERN.test(record.purpose)) throw new Error("Assessment payload contains an invalid purpose.");
+    if (record.evidence_assurance !== undefined && !ASSURANCE_VALUES.has(record.evidence_assurance)) {
+      throw new Error("Assessment payload contains an invalid evidence assurance.");
+    }
+    const sanitized: AssessmentRequest["records"][number] = {
+      record_id: record.record_id,
+      component_id: record.component_id,
+      algorithm: record.algorithm,
+    };
+    if (record.key_size_bits !== undefined) sanitized.key_size_bits = record.key_size_bits;
+    if (record.curve !== undefined) sanitized.curve = record.curve;
+    if (record.purpose !== undefined) sanitized.purpose = record.purpose;
+    if (record.evidence_assurance !== undefined) sanitized.evidence_assurance = record.evidence_assurance;
+    return sanitized;
+  });
+  return { records };
+}
+
+function requestId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return `qshield-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+async function apiFetch(path: string, init: RequestInit): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set("X-Request-Id", requestId());
+  return fetch(`${API_BASE_URL}${path}`, { ...init, headers, credentials: "omit" });
+}
+
+async function apiError(response: Response, fallback: string): Promise<Error> {
+  try {
+    const body = await response.json() as { error?: { code?: string } };
+    const code = body.error?.code;
+    if (code) {
+      const safeMessages: Record<string, string> = {
+        validation_failed: "The assessment payload failed contract validation.",
+        invalid_json: "The request was not valid JSON.",
+        raw_cbom_not_accepted: "Raw CBOM data is not accepted.",
+        not_found: "The requested endpoint was not found.",
+        payload_too_large: "The assessment payload is too large.",
+        unsupported_media_type: "The assessment request media type is unsupported.",
+        assessment_failed: "The backend could not assess the request.",
+        internal_error: "The backend encountered an internal error.",
+      };
+      return new Error(`${fallback}: ${safeMessages[code] ?? "The request was rejected."}`);
+    }
+  } catch { /* return a non-echoing fallback */ }
+  return new Error(`${fallback} (${response.status})`);
+}
+
 export const realAdapter: QshieldApiAdapter = {
   mode: "real",
   async getHealth() {
-    const response = await fetch("/health", { credentials: "include" });
-    if (!response.ok) throw new Error(`Health request failed (${response.status})`);
-    const data = await response.json() as { status: "healthy" | "degraded" | "unavailable" };
+    const response = await apiFetch("/health", { method: "GET" });
+    if (!response.ok) throw await apiError(response, "Health request failed");
+    const data = await response.json() as { status: "ok"; service: string; contract_version: string };
     return { data, mode: "real", stale: false, receivedAt: receivedAt() };
   },
   async getOrganizationSnapshot() {
-    const response = await fetch("/api/v1/organization/snapshot", { credentials: "include" });
-    if (!response.ok) throw new Error(`Snapshot request failed (${response.status})`);
-    const data = (await response.json()) as OrganizationSnapshot;
-    return { data, mode: "real", stale: false, receivedAt: receivedAt() };
+    throw new Error("Live organization snapshot integration is pending. Demo data is not available in live mode.");
   },
   async saveOrganizationOnboarding(organization: Organization) {
-    const response = await fetch("/api/v1/organization/onboarding", {
-      method: "PUT",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(organization),
-    });
-    if (!response.ok) throw new Error(`Onboarding request failed (${response.status})`);
-    const data = (await response.json()) as Organization;
-    return { data, mode: "real", stale: false, receivedAt: receivedAt() };
+    throw new Error("Live organization onboarding integration is pending.");
   },
   async saveOrganizationSnapshot(snapshot: OrganizationSnapshot) {
-    const response = await fetch("/api/v1/organization/snapshot", {
-      method: "PUT",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(snapshot),
-    });
-    if (!response.ok) throw new Error(`Snapshot update failed (${response.status})`);
-    const data = (await response.json()) as OrganizationSnapshot;
-    return { data, mode: "real", stale: false, receivedAt: receivedAt() };
+    throw new Error("Live organization snapshot integration is pending.");
   },
-  async assessRisk() {
-    const response = await fetch("/api/v1/assessments/risk", { credentials: "include" });
-    if (!response.ok) throw new Error(`Risk assessment request failed (${response.status})`);
-    const data = await response.json() as RiskAssessment;
-    return { data, mode: "real", stale: false, receivedAt: receivedAt() };
-  },
-  async getBlastRadius(scopeId: string) {
-    const response = await fetch(`/api/v1/assessments/blast-radius/${encodeURIComponent(scopeId)}`, { credentials: "include" });
-    if (!response.ok) throw new Error(`Blast radius request failed (${response.status})`);
-    const data = await response.json() as BlastRadiusResult;
-    return { data, mode: "real", stale: false, receivedAt: receivedAt() };
-  },
-  async getCriticalPath(scopeId: string) {
-    const response = await fetch(`/api/v1/assessments/critical-path/${encodeURIComponent(scopeId)}`, { credentials: "include" });
-    if (!response.ok) throw new Error(`Critical path request failed (${response.status})`);
-    const data = await response.json() as CriticalPathResult;
-    return { data, mode: "real", stale: false, receivedAt: receivedAt() };
-  },
-  async simulateImpact(scenario: SimulationScenario) {
-    const response = await fetch("/api/v1/simulations/impact", {
+  async assessRecords(request: AssessmentRequest) {
+    const sanitized = sanitizeAssessmentRequest(request);
+    const response = await apiFetch("/api/v1/assess", {
       method: "POST",
-      credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(scenario),
+      body: JSON.stringify(sanitized),
     });
-    if (!response.ok) throw new Error(`Impact simulation request failed (${response.status})`);
-    const data = await response.json() as SimulationResult;
+    if (!response.ok) throw await apiError(response, "Assessment request failed");
+    const data = await response.json() as AssessmentResponse;
+    if (!data || !Array.isArray(data.results)) throw new Error("Assessment response has an invalid shape.");
     return { data, mode: "real", stale: false, receivedAt: receivedAt() };
   },
 };
 
 export function getApiAdapter(): QshieldApiAdapter {
-  return import.meta.env.VITE_API_MODE === "real" ? realAdapter : mockAdapter;
+  let settingsMode = "";
+  try { settingsMode = (JSON.parse(localStorage.getItem("qshield:settings") ?? "{}") as { mode?: string }).mode ?? ""; } catch { /* retain default */ }
+  return import.meta.env.VITE_API_MODE === "real" || settingsMode === "live" ? realAdapter : mockAdapter;
 }

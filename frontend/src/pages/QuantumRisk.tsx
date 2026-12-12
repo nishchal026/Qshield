@@ -27,7 +27,7 @@ export function QuantumRisk() {
 
   return (
     <div className="page">
-      <PageHeader title="Quantum Risk & Blast Radius" description="Fictional backend-computed risk context" actions={<Badge tone={mode === "mock" ? "warning" : "success"}>{mode === "mock" ? "Mock Risk API" : "Live Risk API"}</Badge>} />
+      <PageHeader title="Quantum Risk & Blast Radius" description="Quantum risk context and blast-radius integration status" actions={<Badge tone={mode === "mock" ? "warning" : "neutral"}>{mode === "mock" ? "Mock Risk API" : "Live integration pending"}</Badge>} />
       <div className="risk-summary-grid">
         <Card className="risk-summary"><span><ShieldAlert size={16} />Cryptographic exposure</span><strong>{assessment.exposure}</strong><Badge tone={assessment.exposure === "confirmed" ? "danger" : assessment.exposure === "potential" ? "warning" : "neutral"}>{assessment.exposure}</Badge></Card>
         <Card className="risk-summary"><span><AlertTriangle size={16} />Business criticality</span><strong>{assessment.businessCriticality}</strong><Badge tone={assessment.businessCriticality === "critical" ? "danger" : "warning"}>{assessment.businessCriticality}</Badge></Card>
@@ -47,7 +47,7 @@ export function QuantumRisk() {
         <Card className="risk-card"><div className="card-header"><div><span className="eyebrow">Evidence gaps</span><h2>Unknown conditions</h2></div></div>{assessment.evidenceGaps.map((gap) => <div className="gap-row" key={gap}><span>Unknown</span><p>{gap}</p></div>)}</Card>
         <Card className="risk-card"><div className="card-header"><div><span className="eyebrow">Conditional impacts</span><h2>What could change</h2></div></div>{assessment.conditionalImpacts.map((impact) => <div className="gap-row" key={impact}><span>Conditional</span><p>{impact}</p></div>)}</Card>
       </div>
-      <p className="demo-disclaimer">Fictional mock response. Risk factors and blast-radius conclusions are displayed for demonstration only.</p>
+      <p className="demo-disclaimer">{mode === "mock" ? "Fictional mock response. Risk factors and blast-radius conclusions are displayed for demonstration only." : "Live risk and blast-radius integration is unavailable."}</p>
     </div>
   );
 }

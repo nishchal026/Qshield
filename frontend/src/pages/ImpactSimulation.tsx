@@ -56,9 +56,13 @@ export function ImpactSimulation() {
     setRunning(true);
     setApplied(false);
     try {
-      if (getApiAdapter().simulateImpact) {
-        const response = await getApiAdapter().simulateImpact!({ ...form, id: `scenario-${Date.now()}` });
+      const adapter = getApiAdapter();
+      if (mode === "mock" && adapter.simulateImpact) {
+        const response = await adapter.simulateImpact({ ...form, id: `scenario-${Date.now()}` });
         setResult(response.data);
+      } else {
+        setResult(null);
+        return;
       }
     } catch (cause) {
       setResult(null);
@@ -90,7 +94,7 @@ export function ImpactSimulation() {
 
   return (
     <div className="page simulation-page">
-      <PageHeader title="Impact Simulation" description="Compare migration strategies without changing organization state" actions={<><Badge tone={mode === "mock" ? "warning" : "success"}>{mode === "mock" ? "Mock Simulation Engine" : "Live Simulation Engine"}</Badge><Button variant="ghost" onClick={resetScenario}><RotateCcw size={14} />Reset</Button></>} />
+      <PageHeader title="Impact Simulation" description="Compare migration strategies without changing organization state" actions={<><Badge tone={mode === "mock" ? "warning" : "neutral"}>{mode === "mock" ? "Mock Simulation Engine" : "Live integration pending"}</Badge><Button variant="ghost" onClick={resetScenario}><RotateCcw size={14} />Reset</Button></>} />
       {applied && <div className="apply-banner"><CheckCircle2 size={16} /><span>Strategy confirmation recorded for this workspace session. Actual organization state was not changed.</span></div>}
       <div className="simulation-layout">
         <Card className="scenario-panel">
@@ -103,7 +107,7 @@ export function ImpactSimulation() {
           <label className="field"><span>Budget (USD)</span><input type="number" min="0" value={form.budgetUsd} onChange={(event) => setForm({ ...form, budgetUsd: Number(event.target.value) })} /></label>
           <label className="field"><span>Target deadline</span><input type="date" value={form.deadline} onChange={(event) => setForm({ ...form, deadline: event.target.value })} /></label>
           <div className="assumption-box"><span className="eyebrow">Assumptions</span>{form.assumptions.map((item) => <p key={item}>{item}</p>)}</div>
-          <div className="scenario-actions"><Button variant="primary" onClick={runSimulation} disabled={running}>{running ? "Calculating..." : "Run simulation"}</Button><Button onClick={saveScenario}><Save size={14} />Save</Button></div>
+          <div className="scenario-actions"><Button variant="primary" onClick={runSimulation} disabled={running || mode === "real"}>{running ? "Calculating..." : mode === "mock" ? "Run simulation" : "Unavailable in live mode"}</Button><Button onClick={saveScenario}><Save size={14} />Save</Button></div>
         </Card>
 
         <div className="simulation-results">
@@ -128,7 +132,7 @@ export function ImpactSimulation() {
               <Card className="limitations-card"><div><span className="eyebrow">Evidence confidence</span><Badge tone={result.evidenceConfidence === "medium" ? "warning" : result.evidenceConfidence === "high" ? "success" : "neutral"}>{result.evidenceConfidence}</Badge></div><div>{result.limitations.map((item) => <p key={item}>{item}</p>)}</div></Card>
               <div className="simulation-footer"><span className="demo-disclaimer">Fictional deterministic result · No actual organization state will be changed.</span><Button variant="primary" onClick={() => setConfirmApply(true)} disabled={!result.budgetFeasible && !result.deadlineFeasible}>Apply strategy</Button></div>
             </>
-          ) : <Card className="state-card simulation-empty"><h2>Run a scenario</h2><p>Choose a supplier and strategy, then calculate the deterministic mock impact.</p></Card>}
+          ) : <Card className="state-card simulation-empty"><h2>{mode === "mock" ? "Run a scenario" : "Impact Simulation unavailable"}</h2><p>{mode === "mock" ? "Choose a supplier and strategy, then calculate the deterministic mock impact." : "Live Impact Simulation is pending backend-approved Phase 2 integration."}</p></Card>}
         </div>
       </div>
 

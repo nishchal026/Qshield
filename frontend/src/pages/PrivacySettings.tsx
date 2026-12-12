@@ -42,6 +42,7 @@ export function PrivacySettings() {
   function save() {
     localStorage.setItem("qshield:settings", JSON.stringify(settings));
     setSaved(true);
+    window.location.reload();
   }
 
   function resetDemo() {
@@ -69,7 +70,7 @@ export function PrivacySettings() {
     }
     try {
       const result = await adapter.getHealth();
-      setConnectivity(result.data.status === "healthy" ? "Live API healthy" : `Live API ${result.data.status}`);
+      setConnectivity(result.data.status === "ok" ? "Live API healthy" : `Live API ${result.data.status}`);
     } catch (cause) {
       setConnectivity(cause instanceof Error ? cause.message : "Live API unavailable");
     }

@@ -5,6 +5,8 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { useOrganization } from "../context/OrganizationContext";
+import { getApiAdapter } from "../api/adapters";
+import type { AssessmentResult } from "../api/types";
 import type { Evidence, QuantumPassport as Passport } from "../types/domain";
 
 type DemoState = "valid" | "tampered" | "expired" | "untrusted" | "revoked";
@@ -17,6 +19,9 @@ export function QuantumPassport() {
   const [importPreview, setImportPreview] = useState("");
   const [sharingApproved, setSharingApproved] = useState(false);
   const [replanMessage, setReplanMessage] = useState("");
+  const [assessmentStatus, setAssessmentStatus] = useState<"idle" | "submitting" | "submitted" | "error">("idle");
+  const [assessmentMessage, setAssessmentMessage] = useState("");
+  const [assessmentResults, setAssessmentResults] = useState<AssessmentResult[]>([]);
 
   const passports = snapshot?.passports ?? [];
   const selected = useMemo(() => passports.find((item) => item.id === (selectedId || passports[0]?.id)) ?? passports[0], [passports, selectedId]);
@@ -135,9 +140,32 @@ export function QuantumPassport() {
     component_id: selected.productId,
     algorithm: "ML-KEM-768",
     key_size_bits: 768,
-    purpose: "PQC product capability summary",
+    purpose: "PQC-capability-summary",
     evidence_assurance: "declared",
   };
+
+  async function submitApprovedAssessment() {
+    if (!sharingApproved) return;
+    setAssessmentStatus("submitting");
+    setAssessmentMessage("");
+    try {
+      const adapter = getApiAdapter();
+      if (!adapter.assessRecords) {
+        setAssessmentStatus("error");
+        setAssessmentMessage("Assessment integration is unavailable.");
+        return;
+      }
+      const response = await adapter.assessRecords({ records: [payload] });
+      setAssessmentResults(response.data.results);
+      setAssessmentStatus("submitted");
+      setAssessmentMessage(response.mode === "mock"
+        ? "Demo assessment completed: result is not_assessed."
+        : "Approved assessment submitted. Backend results are displayed below.");
+    } catch (cause) {
+      setAssessmentStatus("error");
+      setAssessmentMessage(cause instanceof Error ? cause.message : "Assessment request failed.");
+    }
+  }
 
   return (
     <div className="page passport-page">
@@ -164,7 +192,7 @@ export function QuantumPassport() {
           <Card className="passport-verification"><div className="card-header"><div><span className="eyebrow">Signature verification</span><h2>Simulated status</h2></div><FileCheck2 size={18} /></div><label className="field"><span>Demonstration state</span><select value={demoState} onChange={(event) => setDemoState(event.target.value as DemoState)}><option value="valid">Valid</option><option value="tampered">Tampered</option><option value="expired">Expired</option><option value="untrusted">Untrusted issuer</option><option value="revoked">Revoked</option></select></label><Badge tone={verificationTone}>{demoState}</Badge><p className="muted">Simulated verification only. A valid signature authenticates signed content; it does not prove supplier claims are true.</p></Card>
           <Card className="passport-status"><div className="passport-data-row"><span>Issuer</span><strong>{selected.issuer}</strong></div><div className="passport-data-row"><span>Issued</span><strong>{selected.issuedAt}</strong></div><div className="passport-data-row"><span>Expires</span><strong>{selected.expiresAt}</strong></div><div className="passport-data-row"><span>Revocation</span><Badge tone={selected.revocationStatus === "active" ? "success" : "danger"}>{selected.revocationStatus ?? "active"}</Badge></div>{selected.supersededBy && <div className="passport-data-row"><span>Superseded by</span><strong>{selected.supersededBy}</strong></div>}</Card>
           <Card className="passport-actions"><div className="card-header"><div><span className="eyebrow">Workflow</span><h2>Create / import / share</h2></div></div><Button variant="secondary" onClick={createPassport}>Create demo Passport</Button><label className="upload-zone small-upload"><input type="file" accept="application/json,.json" onChange={importPassport} /><Upload size={16} /><strong>Import Passport JSON</strong></label>{importPreview && <p className={importStatus === "valid" ? "form-message form-message--success" : "form-message form-message--error"}>{importPreview}</p>}<Button onClick={updatePassport}><RefreshCw size={14} />Update Passport</Button></Card>
-          <Card className="passport-share"><div className="card-header"><div><span className="eyebrow">Selective sharing</span><h2>Sanitized payload</h2></div><Share2 size={16} /></div><pre>{JSON.stringify(payload, null, 2)}</pre><label className="approval-check"><input type="checkbox" checked={sharingApproved} onChange={(event) => setSharingApproved(event.target.checked)} /><span>Approve this exact sanitized assessment payload</span></label><Button variant="secondary" disabled={!sharingApproved}><Share2 size={14} />Approve sharing</Button></Card>
+          <Card className="passport-share"><div className="card-header"><div><span className="eyebrow">Selective sharing</span><h2>Sanitized payload</h2></div><Share2 size={16} /></div><pre>{JSON.stringify(payload, null, 2)}</pre><label className="approval-check"><input type="checkbox" checked={sharingApproved} onChange={(event) => { setSharingApproved(event.target.checked); setAssessmentStatus("idle"); setAssessmentResults([]); }} /><span>Approve this exact sanitized assessment payload</span></label><Button variant="secondary" disabled={!sharingApproved || assessmentStatus === "submitting"} onClick={submitApprovedAssessment}><Share2 size={14} />{assessmentStatus === "submitting" ? "Submitting..." : mode === "mock" ? "Run demo assessment" : "Submit approved assessment"}</Button>{assessmentMessage && <p className={assessmentStatus === "error" ? "form-message form-message--error" : "form-message form-message--success"}>{assessmentMessage}</p>}{assessmentResults.map((result) => <div className="passport-evidence" key={result.record_id}><strong>{result.status}</strong><p>{result.reason}</p>{result.recommended_action && <p>{result.recommended_action}</p>}</div>)}</Card>
         </aside>
       </div>
     </div>

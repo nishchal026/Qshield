@@ -24,11 +24,12 @@ export function EvidenceRequests() {
 
   async function createRequest(event: FormEvent) {
     event.preventDefault();
+    if (!form.title.trim()) return;
     const request: EvidenceRequest = {
       id: `req-${Date.now()}`,
       supplierId: "sup-helix",
       enterpriseId: "org-foray",
-      title: form.title,
+      title: form.title.trim(),
       evidenceType: form.evidenceType,
       status: "pending",
       dueAt: form.dueAt,
@@ -62,7 +63,7 @@ export function EvidenceRequests() {
       {visible.length === 0 ? <Card className="state-card"><h2>No evidence requests</h2><p>No requests match this status.</p></Card> : (
         <div className="evidence-layout">
           <Card className="evidence-table-card">
-            <div className="responsive-table"><table><thead><tr><th>Request</th><th>Supplier</th><th>Due date</th><th>Status</th><th>Sharing</th></tr></thead><tbody>{visible.map((request) => <tr key={request.id} className="clickable-row" onClick={() => setSelectedId(request.id)}><td><strong>{request.title}</strong><small>{request.evidenceType}</small></td><td>{snapshot.suppliers.find((item) => item.id === request.supplierId)?.name ?? request.supplierId}</td><td>{request.dueAt}</td><td><Badge tone={tone(request.status)}>{request.status}</Badge></td><td><Badge tone={request.approvedSharing ? "success" : "neutral"}>{request.approvedSharing ? "Approved" : "Not approved"}</Badge></td></tr>)}</tbody></table></div>
+            <div className="responsive-table"><table><thead><tr><th>Request</th><th>Supplier</th><th>Due date</th><th>Status</th><th>Sharing</th></tr></thead><tbody>{visible.map((request) => <tr key={request.id} className="clickable-row" tabIndex={0} onClick={() => setSelectedId(request.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setSelectedId(request.id); }}><td><strong>{request.title}</strong><small>{request.evidenceType}</small></td><td>{snapshot.suppliers.find((item) => item.id === request.supplierId)?.name ?? request.supplierId}</td><td>{request.dueAt}</td><td><Badge tone={tone(request.status)}>{request.status}</Badge></td><td><Badge tone={request.approvedSharing ? "success" : "neutral"}>{request.approvedSharing ? "Approved" : "Not approved"}</Badge></td></tr>)}</tbody></table></div>
           </Card>
           {selected && <Card className="evidence-detail"><div className="card-header"><div><span className="eyebrow">Request review</span><h2>{selected.title}</h2></div><Badge tone={tone(selected.status)}>{selected.status}</Badge></div><div className="drawer-section"><span>Supplier</span><strong>{snapshot.suppliers.find((item) => item.id === selected.supplierId)?.name ?? selected.supplierId}</strong></div><div className="drawer-section"><span>Evidence type</span><strong>{selected.evidenceType}</strong></div><div className="drawer-section"><span>Due date</span><strong>{selected.dueAt}</strong></div><div className="evidence-classification"><span>Supplier claim</span><p>Supplier-provided assertions require source and verification context.</p></div><div className="evidence-classification"><span>Observed / confirmed</span><p>Observed evidence records what was collected; confirmed evidence has controlled linkage or repeated evidence.</p></div><div className="evidence-classification"><span>Independently verified</span><p>Verification status is unknown unless a trusted independent process provides evidence.</p></div>{selected.responseSummary && <div className="approval-preview"><strong>Supplier response</strong><p>{selected.responseSummary}</p></div>}<div className="evidence-detail-actions">{selected.status === "pending" && <><Button onClick={() => updateRequest(selected, "completed", true)}><CheckCircle2 size={14} />Approve response</Button><Button variant="ghost" onClick={() => updateRequest(selected, "rejected")}>Reject</Button></>}<Button variant="secondary" onClick={() => updateRequest(selected, "expired")}>Mark expired</Button></div></Card>}
         </div>

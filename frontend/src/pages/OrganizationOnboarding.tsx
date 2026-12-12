@@ -26,14 +26,25 @@ export function OrganizationOnboarding() {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    const budgetUsd = Number(form.budgetUsd);
+    if (!Number.isFinite(budgetUsd) || budgetUsd < 0) {
+      setStatus("error");
+      setMessage("Budget must be a non-negative number.");
+      return;
+    }
+    if (!form.domain.trim()) {
+      setStatus("error");
+      setMessage("Organization domain is required.");
+      return;
+    }
     setStatus("saving");
     const organization: Organization = {
       id: "org-foray",
       name: "Foray National Bank",
-      domain: form.domain,
+      domain: form.domain.trim(),
       industry: form.industry,
       authorized: form.authorized,
-      budgetUsd: Number(form.budgetUsd),
+      budgetUsd,
       targetDeadline: form.targetDeadline,
       assessmentMode: form.assessmentMode,
     };
