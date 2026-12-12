@@ -118,8 +118,8 @@ are indistinguishable from missing ones (404). Supplier and organisation ids are
   local-dev key>` (and optionally `QSHIELD_DEV_API_TARGET`, default `http://127.0.0.1:3000`). The Vite dev server then
   forwards `/qshield-dev-api/api/v1/*` to the API and adds the key itself, so the page connects without a key prompt
   and the key never reaches the browser. Requests from other origins (`Origin` / `Sec-Fetch-Site` checks) and paths
-  outside `/api/v1/` get 403. It exists only in `vite` dev mode, never in production builds (`vite.config.ts`, mirrored in
-  the tracked `vite.config.js`, which Vite loads first).
+  outside `/api/v1/` get 403. It exists only in `vite` dev mode, never in production builds (`vite.config.ts`; do not add a
+  `vite.config.js`, because Vite loads it before the `.ts` file — a stale copy previously disabled this proxy).
 - **Demo mode:** local parsing and payload preview only. Nothing is submitted or assessed, and no results are
   simulated.
 - The "Local CBOM preview" privacy setting disables parsing, as on the inventory page.

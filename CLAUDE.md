@@ -1,0 +1,177 @@
+# QShield V2 — Claude Code project context
+
+Team Foray · CodeRed '26 · Unisys PS-03 "Quantum Readiness Network Map".
+
+## Objective
+
+QShield is a privacy-first **Quantum Supply Chain Intelligence and Migration Orchestration Platform**. It answers:
+*can this enterprise's whole technology supply chain complete a quantum-safe migration by a given deadline and within a
+given budget — without the organization surrendering confidential source code?*
+
+Four pillars: (1) supply-chain quantum readiness, (2) migration deadline feasibility, (3) migration budget feasibility,
+(4) privacy preservation. Flagship capabilities: **Impact Simulation** and **migration optimization**.
+
+Current state and plan: `docs/IMPLEMENTATION_STATUS.md`, `docs/BASELINE_VALIDATION.md`, `docs/MASTER_ROADMAP.md`.
+Work proceeds phase by phase; do not start a phase until the user asks for it.
+
+## Team ownership (preserve teammates' work)
+
+| Owner | Area | Main files |
+|---|---|---|
+| Nishchal Kumar Karn | Backend infra, DB, access control, integration | `src/app.ts`, `src/db/`, `src/repositories/`, `src/auth/`, `src/middleware/`, `src/routes/v1/{graph,evidence}.ts`, `src/services/{eventBus,accessControl}.ts` |
+| Saibal Rane | Crypto assessment + quantum intelligence | `src/rules/assessRecord.ts`, `src/rules/crypto/{catalog,engine}.ts`, `docs/ASSESSMENT_ENGINE.md` |
+| Rahul VP | Privacy-preserving CBOM ingestion, supplier evidence | `src/services/cbomIngestion.ts`, `src/routes/v1/cbom.ts`, `src/contracts/cbom.ts`, `frontend/src/cbom/`, `frontend/src/pages/CbomIngestion.tsx`, `docs/CBOM_INGESTION.md` |
+| Pranav Raj | React frontend + dashboards | `frontend/src/**` (pages, components, adapters, demo dataset) |
+
+Module interfaces per owner live in `src/services/boundaries.ts`. Implement behind those interfaces; extend existing
+services rather than creating parallel ones.
+
+## Architecture and stack
+
+- **Backend**: modular monolith, Node.js **>= 22.13** (uses built-in `node:sqlite`), TypeScript (tsc 7), Express 5,
+  Zod 4, ESM (`"type": "module"`, `.js` import suffixes). Entry `src/server.ts` → `createApp()` in `src/app.ts`.
+- **Storage**: SQLite via `node:sqlite` (`DatabaseSync`). Do not replace SQLite without explicit approval.
+- **Frontend**: React 18 + Vite 6 + Tailwind 3 + react-router 7 in `frontend/` (separate package, TypeScript 5.6).
+- **Tests**: Vitest 5 + Supertest (backend, `tests/`). The frontend has **no test runner**; its pure CBOM logic is
+  tested from `tests/cbomIngestion.test.ts`.
+- Request pipeline: `requestContext → security headers → CORS allowlist → jsonOnly (415) → express.json (limit, strict)
+  → [protected v1: authenticate → privacyGuard → requirePermission] → route → Zod → repository (tenant-scoped SQL)`.
+
+## Repository structure
+
+```
+src/contracts/     Zod schemas = single source of truth for API/domain/event types (CONTRACT_VERSION in common.ts)
+contracts/v1/      Generated JSON Schemas (npm run contracts:generate; a test fails if stale)
+src/routes/        health, assess (unauthenticated), v1/{graph,evidence,cbom} (authenticated)
+src/rules/         crypto assessment engine (catalog + engine) and RecordAssessor adapter
+src/services/      boundaries (interfaces), eventBus, accessControl, assessmentService, cbomIngestion
+src/repositories/  SqliteGraphRepository, SqliteEvidenceLifecycle (tenant-scoped)
+src/db/            openDatabase + ordered migrations
+src/auth/, src/middleware/   local-dev API keys, auth, privacyGuard, logger, errors, jsonOnly
+scripts/           create-api-key.ts, generate-json-schemas.ts
+fixtures/          request fixtures, v1/contracts.json (one valid example per schema), cbom/ demo CBOM (fictional)
+tests/             Vitest suites
+frontend/src/      pages/, components/, api/ (adapters, liveClient), cbom/, data/forayDataset.ts (fictional), simulation/
+docs/              API_V1, ARCHITECTURE, ASSESSMENT_ENGINE, CBOM_INGESTION, TEAM_CONTRACTS, status/roadmap docs
+prompts/           historical prompts (reference only)
+```
+
+## Commands
+
+Windows PowerShell: use `npm.cmd` if `npm.ps1` is blocked by execution policy.
+
+```bash
+# backend (repo root)
+npm ci
+npm test                 # vitest run
+npm run typecheck        # tsc --noEmit over src, tests, scripts
+npm run build            # tsc -p tsconfig.build.json -> dist/
+npm run dev              # tsx watch src/server.ts
+npm start                # node dist/server.js
+npm run contracts:generate
+npm run auth:create-key -- --tenant t-demo --org org-demo --principal dev-1 \
+  --permissions graph:read,graph:write,evidence:read,evidence:write [--file path] [--expires-days N]
+
+# frontend (frontend/)
+npm ci
+npm run build            # tsc -b && vite build
+npm run dev              # vite (localhost:5173)
+```
+
+Env vars are **not auto-loaded** from `.env`; set them in the shell. Backend: `HOST` (127.0.0.1), `PORT` (3000),
+`CORS_ORIGINS` (empty = no cross-origin), `BODY_LIMIT` (256kb), `QSHIELD_DB_PATH` (data/qshield.db),
+`QSHIELD_API_KEYS_FILE` / `QSHIELD_API_KEYS`. Frontend: `VITE_API_BASE_URL` (default http://localhost:3000),
+`VITE_API_MODE=real` (force live), dev-only `QSHIELD_DEV_TOKEN_FILE` / `QSHIELD_DEV_API_TARGET` (dev auth proxy).
+
+Only `frontend/vite.config.ts` may exist — never commit a `vite.config.js`: Vite loads it first and it silently
+disabled the dev auth proxy before Phase 00.
+
+## API contract conventions
+
+- Contracts are defined once in Zod (`src/contracts`); TS types via `z.infer`; never redefine types elsewhere.
+- Contract change procedure: edit Zod → `npm run contracts:generate` → update `fixtures/v1/contracts.json` →
+  `npm test`. Additive = MINOR bump of `CONTRACT_VERSION`; breaking = MAJOR. **No breaking changes without approval.**
+- Schemas are strict (`z.strictObject`): unknown fields → 400. IDs/tokens use restrictive patterns (no `/`, `\`,
+  spaces, quotes).
+- Request bodies on v1 never carry `tenant_id`/`org_id`; scope comes from the authenticated `AccessContext`.
+- Responses: entities `{data}`; lists `{data, page:{limit,offset,next_offset}}` (`limit` 1..100, `offset` ≤ 10000).
+- Errors: `{"error":{code,message,request_id,issues?}}`. Never echo submitted values or unknown key names.
+- `POST /api/v1/assess` response keys are fixed (`record_id, component_id, status, priority, reason,
+  recommended_action`); the frontend checks them exactly.
+
+## Privacy requirements (non-negotiable)
+
+- Raw source code, raw CBOM contents and private cryptographic material stay **local** (browser / customer side).
+  The server receives only explicitly approved, sanitized payloads.
+- Share only explicitly approved sanitized evidence. The user must see the exact outgoing payload before submission.
+- `privacyGuard` on protected routes rejects path/code/credential/key/CBOM-looking strings — never weaken it.
+- The logger takes scalar fields only; never log bodies, error messages with user data, tokens or `Authorization`.
+- Do not store raw CBOMs, file bytes, keys or credentials in SQLite, localStorage or logs.
+- External discovery must be consent-gated; never scan or probe real organizations from this repo.
+
+## Authentication and authorization
+
+- Protected paths (`PROTECTED_V1_PATHS` in `src/app.ts`) require `Authorization: Bearer qsk_…` and an explicit
+  permission (`requirePermission`). Absence of keys = deny all.
+- Local-dev API keys: only SHA-256 hashes stored (`.qshield/`, git-ignored); refused when `NODE_ENV=production`.
+- `/health` and `/api/v1/assess` (+ `/assess` alias) are unauthenticated by design (stateless). Adding auth there is a
+  breaking change needing team agreement.
+- **Tenant isolation**: every SQL statement binds `tenant_id` + `org_id` from the `AccessContext`; cross-scope IDs must
+  be indistinguishable from missing ones (404/422). Every new table is keyed `(tenant_id, org_id, id)`.
+- New endpoints: add the path to `PROTECTED_V1_PATHS` if it is under a new prefix, add permission checks, and add
+  401/403/cross-tenant tests.
+
+## Database migration conventions
+
+- Migrations are an ordered, append-only list in `src/db/database.ts`, tracked in `schema_migrations`, applied on open
+  inside a transaction. **Never edit a released migration; add a new version.** Document a manual rollback in a comment.
+- Tables store the validated contract document in `doc` (`json_valid` CHECK) plus indexed lookup columns.
+- Use composite FKs within scope; append-only tables use no-update/no-delete triggers.
+- A DB newer than the build refuses to open. Local data: delete `data/` to reset. Never commit `*.db` files.
+
+## Coding standards
+
+- TypeScript strict, `noUncheckedIndexedAccess`. ESM with `.js` import suffixes in backend source.
+- Validate all external input with Zod at the boundary (`parse()` in `src/routes/v1/validate.ts`).
+- Parameterized SQL only. Keep routes thin; logic in services/repositories.
+- Deterministic, explainable rules; no hidden numeric scores. Bump `ASSESSMENT_RULESET.version` on any rule change
+  that can alter a classification, priority or explanation.
+- Do not introduce new dependencies unless clearly necessary; never upgrade dependencies or regenerate lockfiles
+  as a side effect.
+- Match the surrounding code style; keep the existing frontend design, navigation and components.
+
+## Epistemic rules (do not fabricate)
+
+- Never fabricate readiness scores, verification results, signatures or test results.
+- **Mock vs live must stay distinguishable**: mock data is labelled fictional/demo and carries `mode: "mock"`; live
+  results carry `mode: "real"`. Never present the demo dataset or `simulation/impactEngine.ts` output as a real
+  calculation.
+- Unknown, missing or stale evidence is **uncertainty**, never evidence of safety. Absent `evidence_assurance` is
+  unknown, never `capability`. Stored evidence states are never promoted; `verified` requires an independent principal.
+- A system is not quantum-safe just because one algorithm is post-quantum: hybrids, unprotected functions,
+  incomplete inventories and unverified deployment all limit the claim.
+- A supplier CBOM is a declaration (`claimed`), not proof of deployment or absence.
+
+## Testing requirements
+
+- Every behavioural change gets regression tests (Vitest + Supertest, in-memory or temp-dir SQLite, no network).
+- Security-relevant changes need tests for 401, 403, cross-tenant isolation and non-echo of sensitive input.
+- Before claiming completion run: `npm test`, `npm run typecheck`, `npm run build`, and `frontend: npm run build`.
+- Never skip, weaken or delete assertions to get green. Never claim tests passed unless they were executed in this
+  session; report actual counts.
+
+## Git safety
+
+- Work on `development/qshield-v2` (baseline 065e9d1 from `integration/qshield-full`). Main branch: `main`.
+- No force-push, no `reset --hard`, no branch deletion, no discarding local changes, no merging unrelated branches.
+- Commit or push only when the user asks. Never auto-push.
+- Never commit secrets, `.env`, `.qshield/`, API keys, tokens, private keys or database files.
+- The git stash is shared with other worktrees: avoid bare `git stash`.
+
+## Development workflow
+
+1. Read the relevant docs and owner's code before changing it; prefer extending existing services.
+2. Contract first (Zod), then repository/service, then route, then tests, then frontend adapter/page.
+3. Keep changes minimal and phase-scoped; document limitations honestly in `docs/`.
+4. Run the full validation set; update `docs/IMPLEMENTATION_STATUS.md` when a feature's status changes.
+5. Smoke-test against an isolated DB (`QSHIELD_DB_PATH` in a temp dir) with locally generated keys; bind to localhost.

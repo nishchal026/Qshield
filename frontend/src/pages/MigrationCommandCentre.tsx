@@ -79,7 +79,7 @@ export function MigrationCommandCentre() {
       <Card className="strategy-card">
         <div className="card-header"><div><span className="eyebrow">Strategy comparison</span><h2>Retain, upgrade, replace or redesign</h2></div></div>
         <p className="demo-disclaimer">Illustrative fictional strategy estimates only; no migration optimization or backend calculation is performed.</p>
-        <div className="strategy-grid">{Object.entries(strategies).map(([key, item]) => <button key={key} className={`strategy-option ${strategy === key ? "strategy-option--active" : ""}`} onClick={() => setStrategy(key)}><strong>{item.name}</strong><span>{formatUsd(item.cost)}</span><small>Projected {item.date}</small><Badge tone={item.feasibility === "Feasible" ? "success" : item.feasibility === "Conditional" ? "warning" : "danger"}>{item.feasibility}</Badge></button>)}</div>
+        <div className="strategy-grid">{Object.entries(strategies).map(([key, item]) => <button key={key} className={`strategy-option ${strategy === key ? "strategy-option--active" : ""}`} onClick={() => setStrategy(key as keyof typeof strategies)}><strong>{item.name}</strong><span>{formatUsd(item.cost)}</span><small>Projected {item.date}</small><Badge tone={item.feasibility === "Feasible" ? "success" : item.feasibility === "Conditional" ? "warning" : "danger"}>{item.feasibility}</Badge></button>)}</div>
         <div className="selected-strategy"><CheckCircle2 size={16} /><p><strong>{strategies[strategy].name}</strong> selected for planning comparison. This selection does not modify the actual organization plan.</p></div>
       </Card>
     </div>
