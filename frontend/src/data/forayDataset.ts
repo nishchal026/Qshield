@@ -1,0 +1,77 @@
+import type { OrganizationSnapshot } from "../types/domain";
+
+export const forayDataset: OrganizationSnapshot = {
+  organization: {
+    id: "org-foray",
+    name: "Foray National Bank",
+    domain: "foray.example",
+    industry: "Banking",
+    authorized: true,
+    budgetUsd: 18_500_000,
+    targetDeadline: "2028-12-31",
+    assessmentMode: "full-graph",
+  },
+  suppliers: [
+    { id: "sup-nimbus", name: "Nimbus Ledger Systems", tier: 1, fictional: true, readiness: "partial", relationshipStatus: "active", evidenceStatus: "confirmed" },
+    { id: "sup-helix", name: "Helix HSM Works", tier: 1, fictional: true, readiness: "blocked", relationshipStatus: "active", evidenceStatus: "verified" },
+    { id: "sup-cipher", name: "CipherBridge Networks", tier: 2, fictional: true, readiness: "partial", relationshipStatus: "pilot", evidenceStatus: "observed" },
+    { id: "sup-sentinel", name: "SentinelSecure Components", tier: 2, fictional: true, readiness: "unknown", relationshipStatus: "review", evidenceStatus: "unknown" },
+    { id: "sup-apex", name: "Apex Core Libraries", tier: 3, fictional: true, readiness: "partial", relationshipStatus: "active", evidenceStatus: "inferred" },
+  ],
+  products: [
+    { id: "prd-hsm-01", name: "Helix HSM Firmware 7.4", supplierId: "sup-helix", category: "firmware", pqcCapable: false, targetAvailability: "2030-06-30" },
+    { id: "prd-ledger-02", name: "Nimbus Ledger Gateway", supplierId: "sup-nimbus", category: "application", pqcCapable: true },
+    { id: "prd-net-03", name: "CipherBridge PQ Tunnel", supplierId: "sup-cipher", category: "service", pqcCapable: null },
+    { id: "prd-core-04", name: "Apex Cryptographic Core", supplierId: "sup-apex", category: "library", pqcCapable: false },
+  ],
+  assets: [
+    { id: "asset-rsa", name: "Banking RSA Signing Estate", algorithm: "RSA-2048", assetType: "signature", evidenceStatus: "verified", ownerId: "org-foray", expiresAt: "2029-03-31", purpose: "Transaction signing", keySize: 2048, supplierId: "sup-nimbus", productVersion: "Ledger Gateway 2.6", exposure: "potential" },
+    { id: "asset-tls", name: "Customer Portal TLS", algorithm: "ECDSA P-256 / TLS 1.2", assetType: "tls", evidenceStatus: "observed", ownerId: "sup-cipher", expiresAt: "2027-11-30", purpose: "Customer transport", keySize: 256, supplierId: "sup-cipher", productVersion: "CipherBridge PQ 1.0", exposure: "confirmed" },
+    { id: "asset-hsm", name: "HSM Root Key Protection", algorithm: "RSA-3072", assetType: "key", evidenceStatus: "confirmed", ownerId: "sup-helix", purpose: "Root key protection", keySize: 3072, supplierId: "sup-helix", productVersion: "HSM Firmware 7.4", exposure: "confirmed" },
+  ],
+  discoveryFindings: [
+    { id: "disc-dns-1", name: "hsm.foray.example", type: "domain", source: "DNS", timestamp: "2026-10-16T09:12:00Z", confidence: "high", status: "inferred", evidenceStatus: "observed", detail: "Potential HSM management endpoint associated with fictional Helix HSM Works.", fictional: true },
+    { id: "disc-ct-1", name: "gateway.foray.example", type: "certificate", source: "Certificate Transparency", timestamp: "2026-10-16T09:18:00Z", confidence: "medium", status: "inferred", evidenceStatus: "claimed", detail: "Certificate chain suggests a fictional Nimbus Ledger Systems gateway.", fictional: true },
+    { id: "disc-tls-1", name: "portal.foray.example", type: "tls", source: "authorized TLS", timestamp: "2026-10-16T09:24:00Z", confidence: "high", status: "confirmed", evidenceStatus: "observed", detail: "Authorized mock TLS result observed ECDSA P-256 and TLS 1.2.", fictional: true },
+  ],
+  applications: [
+    { id: "app-payments", name: "Payments Authorization API", owner: "Payments Platform", criticality: "critical", productIds: ["prd-hsm-01"], assetIds: ["asset-hsm"] },
+    { id: "app-portal", name: "Digital Banking Web Application", owner: "Digital Channels", criticality: "high", productIds: ["prd-net-03"], assetIds: ["asset-tls"] },
+    { id: "app-treasury", name: "Treasury Core Application", owner: "Treasury Operations", criticality: "critical", productIds: ["prd-ledger-02", "prd-core-04"], assetIds: ["asset-rsa"] },
+  ],
+  evidence: [
+    { id: "ev-cbom-1", subjectId: "org-foray", subjectType: "organization", status: "verified", source: "CBOM", summary: "Fictional inventory confirms RSA signing usage across the core banking estate.", observedAt: "2026-10-14", fictional: true },
+    { id: "ev-tls-1", subjectId: "asset-tls", subjectType: "asset", status: "observed", source: "authorized TLS", summary: "Authorized scan observed legacy TLS configuration. Client support for a PQC profile is unknown.", observedAt: "2026-10-16", fictional: true },
+    { id: "ev-hsm-1", subjectId: "prd-hsm-01", subjectType: "product", status: "contradictory", source: "supplier claim", summary: "Supplier claim indicates PQC readiness, while fictional firmware evidence conflicts with that claim.", observedAt: "2026-09-30", fictional: true },
+    { id: "ev-sentinel-1", subjectId: "sup-sentinel", subjectType: "supplier", status: "unknown", source: "unknown", summary: "No approved evidence has been received for the fictional component supplier.", fictional: true },
+  ],
+  businessServices: [
+    { id: "svc-payments", name: "Real-Time Payments", criticality: "critical", owner: "Payments Platform", dependencyIds: ["prd-hsm-01", "asset-hsm"], impactIfDelayed: "Potential interruption to transaction authorization." },
+    { id: "svc-portal", name: "Digital Banking Portal", criticality: "high", owner: "Digital Channels", dependencyIds: ["asset-tls", "prd-net-03"], impactIfDelayed: "Customer authentication and API availability could be affected." },
+    { id: "svc-settlements", name: "Treasury Settlements", criticality: "critical", owner: "Treasury Operations", dependencyIds: ["prd-ledger-02", "prd-core-04"], impactIfDelayed: "Settlement processing could miss regulatory windows." },
+  ],
+  dependencies: [
+    { id: "dep-1", sourceId: "sup-nimbus", targetId: "prd-ledger-02", sourceType: "supplier", targetType: "product", status: "confirmed", critical: true, label: "supplies" },
+    { id: "dep-2", sourceId: "prd-ledger-02", targetId: "svc-settlements", sourceType: "product", targetType: "service", status: "confirmed", critical: true, label: "supports" },
+    { id: "dep-3", sourceId: "sup-helix", targetId: "prd-hsm-01", sourceType: "supplier", targetType: "product", status: "confirmed", critical: true, label: "supplies" },
+    { id: "dep-4", sourceId: "prd-hsm-01", targetId: "svc-payments", sourceType: "product", targetType: "service", status: "confirmed", critical: true, label: "blocks" },
+    { id: "dep-5", sourceId: "sup-cipher", targetId: "prd-net-03", sourceType: "supplier", targetType: "product", status: "inferred", critical: false, label: "likely supplies" },
+    { id: "dep-6", sourceId: "prd-net-03", targetId: "svc-portal", sourceType: "product", targetType: "service", status: "inferred", critical: false, label: "likely supports" },
+  ],
+  migrationTasks: [
+    { id: "task-hsm", title: "Deploy PQC-capable HSM firmware", supplierId: "sup-helix", productId: "prd-hsm-01", status: "blocked", plannedStart: "2027-01-01", plannedEnd: "2030-06-30", blockerReason: "Illustrative supplier firmware availability slips to 2030.", evidenceRequired: true, costUsd: 6_200_000, responsibleTeam: "Cryptographic Infrastructure" },
+    { id: "task-signing", title: "Migrate core banking signatures", status: "in-progress", plannedStart: "2026-11-01", plannedEnd: "2028-06-30", evidenceRequired: true, costUsd: 4_800_000, responsibleTeam: "Banking Platform" },
+    { id: "task-tls", title: "Upgrade customer portal TLS profiles", supplierId: "sup-cipher", status: "planned", plannedStart: "2027-03-01", plannedEnd: "2028-09-30", evidenceRequired: true, costUsd: 1_700_000, responsibleTeam: "Digital Channels" },
+  ],
+  passports: [
+    { id: "passport-ledger", productId: "prd-ledger-02", issuer: "Fictional Nimbus Certification Authority", signatureStatus: "valid", issuedAt: "2026-08-01", expiresAt: "2028-08-01", capabilities: ["ML-KEM-768", "ML-DSA-65"], evidenceIds: ["ev-cbom-1"], migrationCommitment: "PQC gateway updates committed for 2028.", fictional: true },
+  ],
+  projectedCompletion: "2030-06-30",
+  projectedCostUsd: 12_700_000,
+  priorityActions: [
+    "Secure a replacement or accelerated firmware plan for the Helix HSM 7.4 dependency.",
+    "Request verified evidence for SentinelSecure Components.",
+    "Reconcile the contradictory Helix HSM capability claim.",
+  ],
+  dataStatus: "available",
+};
