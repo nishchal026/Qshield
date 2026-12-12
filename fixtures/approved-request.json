@@ -1,0 +1,18 @@
+{
+  "records": [
+    {
+      "record_id": "record-01",
+      "component_id": "component-01",
+      "algorithm": "RSA",
+      "evidence_assurance": "capability"
+    },
+    {
+      "record_id": "record-02",
+      "component_id": "component-01",
+      "algorithm": "RSA",
+      "key_size_bits": 2048,
+      "purpose": "digital_signature",
+      "evidence_assurance": "used"
+    }
+  ]
+}

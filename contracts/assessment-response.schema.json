@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Qshield Assessment Response v0.2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "results"
+  ],
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "record_id",
+          "component_id",
+          "status",
+          "priority",
+          "reason",
+          "recommended_action"
+        ],
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "component_id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "not_assessed",
+              "assessed",
+              "insufficient_data"
+            ]
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              null
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "recommended_action": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

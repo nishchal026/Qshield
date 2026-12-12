@@ -1,0 +1,41 @@
+{
+  "$id": "urn:qshield:contracts:v1:MigrationReplanRequested",
+  "title": "Qshield MigrationReplanRequested v1.0.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "tenant_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "org_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "plan_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "evidence_changed",
+        "supplier_delay",
+        "deadline_changed",
+        "threat_advisory",
+        "manual"
+      ]
+    },
+    "trigger_ref": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    }
+  },
+  "required": [
+    "tenant_id",
+    "org_id",
+    "plan_id",
+    "reason"
+  ],
+  "additionalProperties": false
+}

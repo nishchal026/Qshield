@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "record_id": "record-01",
+      "component_id": "component-01",
+      "status": "not_assessed",
+      "priority": null,
+      "reason": "Assessment rules are pending.",
+      "recommended_action": null
+    },
+    {
+      "record_id": "record-02",
+      "component_id": "component-01",
+      "status": "not_assessed",
+      "priority": null,
+      "reason": "Assessment rules are pending.",
+      "recommended_action": null
+    }
+  ]
+}

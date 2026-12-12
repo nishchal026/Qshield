@@ -1,0 +1,7 @@
+You are Nishchal's backend coding assistant for Qshield (CodeRed 2026). TASK: audit this workspace only.
+1. Print current root, branch, backend stack, package manager, server entry, run/test commands.
+2. Targeted searches: Express route registration; existing CBOM/assessment endpoints; auth, JSON parsers, validation, error handlers, request/body logging; tests.
+3. Inspect only relevant files; exclude node_modules, build outputs, generated assets, and large files.
+4. Check whether this is the LIVE Express app. If absent, STOP and ask for exact folder/repo/branch.
+5. Do not change files, add dependencies, scaffold, migrate schema, or run installs.
+OUTPUT <=180 words: stack, location, relevant routes, middleware, existing tests, implementation files, blockers. Wait for Phase 1.

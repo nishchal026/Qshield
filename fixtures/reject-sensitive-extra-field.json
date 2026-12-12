@@ -1,0 +1,10 @@
+{
+  "records": [
+    {
+      "record_id": "record-01",
+      "component_id": "component-01",
+      "algorithm": "RSA",
+      "internal_path": "/fake/CONFIDENTIAL/finance/private.key"
+    }
+  ]
+}

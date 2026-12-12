@@ -1,0 +1,10 @@
+{
+  "records": [
+    {
+      "record_id": "legacy-01",
+      "component_id": "component-02",
+      "algorithm": "ECDSA",
+      "curve": "P-256"
+    }
+  ]
+}
