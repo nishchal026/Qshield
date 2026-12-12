@@ -134,28 +134,27 @@ export function AppShell() {
             <button className="icon-button mobile-menu" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
               <Menu size={19} />
             </button>
-            <label className="global-search">
+            <label className="global-search" title="Global search is not available in this frontend stage">
               <Search size={16} />
-              <input type="search" placeholder="Search suppliers, assets, services..." aria-label="Global search" />
-              <kbd>⌘ K</kbd>
+              <input type="search" placeholder="Global search unavailable" aria-label="Global search unavailable" disabled />
+              <kbd>Unavailable</kbd>
             </label>
           </div>
           <div className="topbar-actions">
-            <button className="environment-button" type="button">
-              <span className="status-dot" />
+            <div className="environment-button" aria-label="Current environment">
+              <span className={apiMode === "mock" ? "status-dot" : "status-dot status-dot--pending"} />
               {apiMode === "mock" ? "Demo Environment" : "Live — no demo fallback"}
-            </button>
-            <button className="icon-button" type="button" aria-label="Notifications">
+            </div>
+            <div className="icon-button" aria-label="Notifications unavailable" title="Notifications are not available in this frontend stage">
               <Bell size={18} />
-              <span className="notification-dot" />
-            </button>
-            <button className="profile-button" type="button" aria-label="Open profile menu">
+            </div>
+            <div className="profile-button" aria-label="Workspace owner">
               <span className="avatar">PR</span>
               <span className="profile-copy">
                 <strong>Pranav Raj</strong>
                 <small>Frontend Owner</small>
               </span>
-            </button>
+            </div>
           </div>
         </header>
         <main className="main-content">

@@ -45,7 +45,7 @@ export function SupplierTrustNetwork() {
 
   return (
     <div className="page trust-page">
-      <PageHeader title="Supplier Quantum Trust Network" description="Scoped evidence sharing and supplier participation" actions={<><Badge tone={mode === "mock" ? "warning" : "success"}>{mode === "mock" ? "Demo Network" : "Live Integration Pending"}</Badge><Button onClick={() => setInviteOpen(true)}><UserPlus size={14} />Invite supplier</Button></>} />
+      <PageHeader title="Supplier Quantum Trust Network" description="Scoped evidence sharing and supplier participation" actions={<><Badge tone={mode === "mock" ? "warning" : "neutral"}>{mode === "mock" ? "Demo Network" : "Live Integration Pending"}</Badge><Button onClick={() => setInviteOpen(true)}><UserPlus size={14} />Invite supplier</Button></>} />
       {message && <div className="apply-banner"><ShieldCheck size={16} /><span>{message}</span></div>}
       <div className="trust-workspace">
         <button className={workspace === "supplier" ? "workspace-active" : ""} onClick={() => setWorkspace("supplier")}><Building2 size={15} />Supplier workspace</button>

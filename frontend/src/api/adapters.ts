@@ -92,10 +92,48 @@ export const mockAdapter: QshieldApiAdapter = {
   },
 };
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") || "http://localhost:3000";
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL;
+const API_BASE_URL = typeof configuredApiBaseUrl === "string" && configuredApiBaseUrl.trim()
+  ? configuredApiBaseUrl.replace(/\/$/, "")
+  : "http://localhost:3000";
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/;
 const ASSURANCE_VALUES = new Set(["capability", "declared", "used", "observed"]);
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function hasExactKeys(value: Record<string, unknown>, expected: string[]): boolean {
+  const keys = Object.keys(value);
+  return keys.length === expected.length && expected.every((key) => Object.prototype.hasOwnProperty.call(value, key));
+}
+
+function isHealthResponse(value: unknown): value is { status: "ok"; service: string; contract_version: string } {
+  return isObjectRecord(value)
+    && hasExactKeys(value, ["status", "service", "contract_version"])
+    && value.status === "ok"
+    && typeof value.service === "string"
+    && typeof value.contract_version === "string";
+}
+
+function isAssessmentResponse(value: unknown): value is AssessmentResponse {
+  return isObjectRecord(value)
+    && hasExactKeys(value, ["results"])
+    && Array.isArray(value.results)
+    && value.results.every((result: unknown) => isObjectRecord(result)
+      && hasExactKeys(result, ["record_id", "component_id", "status", "priority", "reason", "recommended_action"])
+      && typeof result.record_id === "string"
+      && typeof result.component_id === "string"
+      && (result.status === "not_assessed" || result.status === "assessed" || result.status === "insufficient_data")
+      && (result.priority === null || result.priority === "low" || result.priority === "medium" || result.priority === "high")
+      && typeof result.reason === "string"
+      && result.reason.length >= 1
+      && result.reason.length <= 500
+      && (result.recommended_action === null || typeof result.recommended_action === "string"
+        && result.recommended_action.length >= 1
+        && result.recommended_action.length <= 500));
+}
 
 function sanitizeAssessmentRequest(request: AssessmentRequest): AssessmentRequest {
   if (!request.records.length || request.records.length > 1000) {
@@ -143,8 +181,10 @@ async function apiFetch(path: string, init: RequestInit): Promise<Response> {
 
 async function apiError(response: Response, fallback: string): Promise<Error> {
   try {
-    const body = await response.json() as { error?: { code?: string } };
-    const code = body.error?.code;
+    const body: unknown = await response.json();
+    const code = isObjectRecord(body) && isObjectRecord(body.error) && typeof body.error.code === "string"
+      ? body.error.code
+      : undefined;
     if (code) {
       const safeMessages: Record<string, string> = {
         validation_failed: "The assessment payload failed contract validation.",
@@ -167,7 +207,8 @@ export const realAdapter: QshieldApiAdapter = {
   async getHealth() {
     const response = await apiFetch("/health", { method: "GET" });
     if (!response.ok) throw await apiError(response, "Health request failed");
-    const data = await response.json() as { status: "ok"; service: string; contract_version: string };
+    const data: unknown = await response.json();
+    if (!isHealthResponse(data)) throw new Error("Health response has an invalid shape.");
     return { data, mode: "real", stale: false, receivedAt: receivedAt() };
   },
   async getOrganizationSnapshot() {
@@ -187,14 +228,23 @@ export const realAdapter: QshieldApiAdapter = {
       body: JSON.stringify(sanitized),
     });
     if (!response.ok) throw await apiError(response, "Assessment request failed");
-    const data = await response.json() as AssessmentResponse;
-    if (!data || !Array.isArray(data.results)) throw new Error("Assessment response has an invalid shape.");
+    const data: unknown = await response.json();
+    if (!isAssessmentResponse(data)
+      || data.results.length !== sanitized.records.length
+      || data.results.some((result, index) => result.record_id !== sanitized.records[index].record_id || result.component_id !== sanitized.records[index].component_id)) {
+      throw new Error("Assessment response has an invalid shape.");
+    }
     return { data, mode: "real", stale: false, receivedAt: receivedAt() };
   },
 };
 
 export function getApiAdapter(): QshieldApiAdapter {
   let settingsMode = "";
-  try { settingsMode = (JSON.parse(localStorage.getItem("qshield:settings") ?? "{}") as { mode?: string }).mode ?? ""; } catch { /* retain default */ }
+  try {
+    const settings: unknown = JSON.parse(localStorage.getItem("qshield:settings") ?? "{}");
+    if (typeof settings === "object" && settings !== null && !Array.isArray(settings) && "mode" in settings && settings.mode === "live") {
+      settingsMode = "live";
+    }
+  } catch { /* retain default */ }
   return import.meta.env.VITE_API_MODE === "real" || settingsMode === "live" ? realAdapter : mockAdapter;
 }

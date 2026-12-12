@@ -8,6 +8,8 @@ import { useOrganization } from "../context/OrganizationContext";
 import type { CryptographicAsset, EvidenceStatus } from "../types/domain";
 
 const toneForStatus = (status: EvidenceStatus) => status === "verified" || status === "confirmed" ? "success" : status === "contradictory" ? "danger" : status === "unknown" ? "neutral" : "warning";
+const isJsonObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 export function CryptographicInventory() {
   const { snapshot, loading, error, mode } = useOrganization();
@@ -17,7 +19,15 @@ export function CryptographicInventory() {
   const [selected, setSelected] = useState<CryptographicAsset | null>(null);
   const [importStatus, setImportStatus] = useState<"idle" | "valid" | "invalid" | "empty">("idle");
   const [preview, setPreview] = useState<string[]>([]);
-  const [approved, setApproved] = useState(false);
+  const [localPreviewEnabled] = useState(() => {
+    try {
+      const settings: unknown = JSON.parse(localStorage.getItem("qshield:settings") ?? "{}");
+      return typeof settings === "object" && settings !== null && !Array.isArray(settings)
+        && "localCbom" in settings && typeof settings.localCbom === "boolean"
+        ? settings.localCbom
+        : true;
+    } catch { return false; }
+  });
 
   const assets = useMemo(() => snapshot?.assets ?? [], [snapshot]);
   const suppliers = snapshot?.suppliers ?? [];
@@ -28,27 +38,31 @@ export function CryptographicInventory() {
     return matchesQuery && matchesStatus && matchesExposure;
   });
 
-  function validateImport(event: ChangeEvent<HTMLInputElement>) {
+  function parseImport(event: ChangeEvent<HTMLInputElement>) {
+    if (!localPreviewEnabled) return;
     const file = event.target.files?.[0];
     if (!file) { setImportStatus("empty"); setPreview([]); return; }
     if (file.size > 2_000_000) { setImportStatus("invalid"); setPreview(["File exceeds the 2 MB local validation limit."]); return; }
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result));
-        if (!parsed || typeof parsed !== "object") throw new Error("CBOM must be a JSON object.");
+        const parsed: unknown = JSON.parse(String(reader.result));
+        if (!isJsonObject(parsed)) throw new Error("CBOM must be a JSON object.");
         const components = Array.isArray(parsed.components) ? parsed.components : [];
         setPreview([
-          `Top-level format: ${Array.isArray(parsed.components) ? "components" : "detected object"}`,
+          `Top-level format: ${Array.isArray(parsed.components) ? "components" : "unrecognized object"}`,
           `Components: ${components.length}`,
-          `Raw confidential fields remain in this browser until approval is granted.`,
+          "JSON was parsed locally only; schema validation and sharing are unavailable.",
         ]);
         setImportStatus("valid");
-        setApproved(false);
       } catch (cause) {
         setImportStatus("invalid");
         setPreview([cause instanceof Error ? cause.message : "Invalid CBOM JSON."]);
       }
+    };
+    reader.onerror = () => {
+      setImportStatus("invalid");
+      setPreview(["The selected file could not be read locally."]);
     };
     reader.readAsText(file);
   }
@@ -59,21 +73,19 @@ export function CryptographicInventory() {
 
   return (
     <div className="page">
-      <PageHeader title="Cryptographic Inventory" description="CBOM, local scanner and optional CryptoDrishti evidence" actions={<Badge tone={mode === "mock" ? "warning" : "success"}>{mode === "mock" ? "Mock Data" : "Live Data"}</Badge>} />
+      <PageHeader title="Cryptographic Inventory" description="CBOM, local scanner and optional CryptoDrishti evidence" actions={<Badge tone={mode === "mock" ? "warning" : "neutral"}>{mode === "mock" ? "Mock Data" : "Live Integration Pending"}</Badge>} />
       <div className="inventory-top">
         <Card className="import-card">
-          <div className="card-header"><div><span className="eyebrow">CBOM import</span><h2>Validate locally</h2></div><FileJson2 size={18} /></div>
+          <div className="card-header"><div><span className="eyebrow">CBOM preview</span><h2>Parse locally</h2></div><FileJson2 size={18} /></div>
           <label className="upload-zone">
-            <input type="file" accept=".json,application/json" onChange={validateImport} />
-            <Upload size={18} /><strong>Select CBOM JSON</strong><span>Local validation only · 2 MB limit</span>
+            <input type="file" accept=".json,application/json" onChange={parseImport} disabled={!localPreviewEnabled} />
+            <Upload size={18} /><strong>{localPreviewEnabled ? "Select CBOM JSON" : "Local CBOM preview disabled"}</strong><span>Local JSON parsing only · 2 MB limit</span>
           </label>
+          {!localPreviewEnabled && <p className="scope-note">Enable Local CBOM preview in Privacy Settings to parse a file in this browser.</p>}
           {importStatus !== "idle" && (
             <div className={`privacy-preview ${importStatus}`}>
-              <strong>{importStatus === "valid" ? "Validation passed" : importStatus === "invalid" ? "Validation failed" : "No file selected"}</strong>
+              <strong>{importStatus === "valid" ? "JSON parsed" : importStatus === "invalid" ? "Unable to parse file" : "No file selected"}</strong>
               {preview.map((line) => <p key={line}>{line}</p>)}
-              {importStatus === "valid" && (
-                <label className="approval-check"><input type="checkbox" checked={approved} onChange={(event) => setApproved(event.target.checked)} /><span>Approve sanitized summary sharing only</span></label>
-              )}
             </div>
           )}
         </Card>
@@ -82,18 +94,18 @@ export function CryptographicInventory() {
           <div className="card-header"><div><span className="eyebrow">Evidence integrations</span><h2>Existing scanners</h2></div><ShieldCheck size={18} /></div>
           <div className="integration-row"><span><strong>CryptoDrishti</strong><small>Optional local analysis</small></span><Badge tone="neutral">Not connected</Badge></div>
           <div className="integration-row"><span><strong>Existing scanner</strong><small>Import an approved scanner report</small></span><Badge tone="neutral">Unsupported</Badge></div>
-          <p className="scope-note">No raw source or confidential CBOM content is sent until a user approves a sanitized summary.</p>
+          <p className="scope-note">CBOM contents remain local; no scanner or sharing integration is connected.</p>
         </Card>
       </div>
 
       <Card className="table-card inventory-table-card">
         <div className="table-toolbar">
           <label className="table-search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search assets or algorithms..." /></label>
-          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All evidence</option><option>verified</option><option>confirmed</option><option>observed</option><option>inferred</option><option>contradictory</option><option>unknown</option></select>
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All evidence</option><option>verified</option><option>confirmed</option><option>observed</option><option>claimed</option><option>inferred</option><option>stale</option><option>contradictory</option><option>unknown</option></select>
           <select value={exposureFilter} onChange={(event) => setExposureFilter(event.target.value)}><option value="all">All exposure</option><option value="confirmed">Confirmed</option><option value="potential">Potential</option><option value="unknown">Unknown</option></select>
         </div>
         {assets.length === 0 ? (
-          <div className="table-empty"><h3>No cryptographic assets</h3><p>Import an approved CBOM or connect an existing scanner.</p></div>
+          <div className="table-empty"><h3>No cryptographic assets</h3><p>CBOM parsing is preview-only; asset ingestion and scanner connections are not integrated.</p></div>
         ) : filtered.length === 0 ? (
           <div className="table-empty"><h3>No matching inventory</h3><p>Adjust the search or evidence filters.</p></div>
         ) : (
@@ -104,7 +116,7 @@ export function CryptographicInventory() {
                 {filtered.map((asset) => {
                   const supplier = suppliers.find((item) => item.id === asset.supplierId);
                   return (
-                    <tr key={asset.id} onClick={() => setSelected(asset)} className="clickable-row">
+                    <tr key={asset.id} onClick={() => setSelected(asset)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(asset); } }} tabIndex={0} aria-label={`View ${asset.name} details`} className="clickable-row">
                       <td><strong>{asset.name}</strong><small>{asset.assetType}</small></td>
                       <td>{asset.algorithm}</td><td>{asset.purpose ?? "Unknown"}</td><td>{asset.keySize ? `${asset.keySize}-bit` : "Unknown"}</td>
                       <td>{supplier?.name ?? "Unknown"}</td><td>{asset.productVersion ?? "Unknown"}</td>
@@ -121,7 +133,7 @@ export function CryptographicInventory() {
 
       {selected && (
         <aside className="drawer" aria-label="Asset details">
-          <div className="drawer-header"><div><span className="eyebrow">Asset details</span><h2>{selected.name}</h2></div><button className="icon-button" onClick={() => setSelected(null)}><X size={18} /></button></div>
+          <div className="drawer-header"><div><span className="eyebrow">Asset details</span><h2>{selected.name}</h2></div><button className="icon-button" aria-label="Close asset details" onClick={() => setSelected(null)}><X size={18} /></button></div>
           <div className="drawer-section"><span>Algorithm</span><strong>{selected.algorithm}</strong></div>
           <div className="drawer-section"><span>Purpose</span><strong>{selected.purpose ?? "Unknown"}</strong></div>
           <div className="drawer-section"><span>Evidence status</span><Badge tone={toneForStatus(selected.evidenceStatus)}>{selected.evidenceStatus}</Badge></div>

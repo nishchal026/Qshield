@@ -31,12 +31,7 @@ export function SupplierIntelligence() {
   }, [suppliers, query, sort]);
 
   async function setStatus(supplier: Supplier, status: "active" | "pilot" | "review") {
-    const next = {
-      ...supplier,
-      relationshipStatus: status,
-      readiness: status === "active" ? "partial" as Readiness : status === "review" ? "unknown" as Readiness : supplier.readiness,
-      evidenceStatus: status === "active" ? "confirmed" as EvidenceStatus : status === "review" ? "unknown" as EvidenceStatus : supplier.evidenceStatus,
-    };
+    const next = { ...supplier, relationshipStatus: status };
     await updateSupplier(next);
     setSelected(next);
   }
@@ -67,7 +62,7 @@ export function SupplierIntelligence() {
       <PageHeader
         title="Supplier Intelligence"
         description="Supplier readiness, evidence confidence and Passport status"
-        actions={<><Badge tone={mode === "mock" ? "warning" : "success"}>{mode === "mock" ? "Fictional Suppliers" : "Live Suppliers"}</Badge><Button onClick={() => setAddOpen(true)}><UserPlus size={15} />Add supplier</Button></>}
+        actions={<><Badge tone={mode === "mock" ? "warning" : "neutral"}>{mode === "mock" ? "Fictional Suppliers" : "Live Integration Pending"}</Badge><Button onClick={() => setAddOpen(true)}><UserPlus size={15} />Add supplier</Button></>}
       />
       <Card className="table-card">
         <div className="table-toolbar">
@@ -89,7 +84,7 @@ export function SupplierIntelligence() {
                   const businessService = snapshot.businessServices.find((item) => item.dependencyIds.some((id) => id === product?.id));
                   const passport = snapshot.passports.find((item) => item.productId === product?.id);
                   return (
-                    <tr key={supplier.id} className="clickable-row" onClick={() => setSelected(supplier)}>
+                    <tr key={supplier.id} className="clickable-row" tabIndex={0} aria-label={`View ${supplier.name} details`} onClick={() => setSelected(supplier)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(supplier); } }}>
                       <td><strong>{supplier.name}</strong><small>{supplier.fictional ? "Fictional supplier" : "Supplier"} · {supplier.domain ?? "Domain unknown"}</small></td>
                       <td>Tier {supplier.tier}</td>
                       <td>{product?.name ?? "Unknown"}</td>
@@ -109,14 +104,14 @@ export function SupplierIntelligence() {
 
       {selected && (
         <aside className="drawer" aria-label="Supplier details">
-          <div className="drawer-header"><div><span className="eyebrow">Supplier details</span><h2>{selected.name}</h2></div><button className="icon-button" onClick={() => setSelected(null)}><X size={18} /></button></div>
+          <div className="drawer-header"><div><span className="eyebrow">Supplier details</span><h2>{selected.name}</h2></div><button className="icon-button" aria-label="Close supplier details" onClick={() => setSelected(null)}><X size={18} /></button></div>
           <div className="drawer-section"><span>Tier</span><strong>Tier {selected.tier}</strong></div>
           <div className="drawer-section"><span>Readiness</span><Badge tone={readinessTone(selected.readiness)}>{selected.readiness}</Badge></div>
           <div className="drawer-section"><span>Evidence confidence</span><Badge tone={evidenceTone(selected.evidenceStatus)}>{selected.evidenceStatus}</Badge></div>
           <div className="drawer-section"><span>Relationship</span><strong className="capitalize">{selected.relationshipStatus}</strong></div>
           <div className="drawer-actions">
             <Button size="sm" onClick={() => setStatus(selected, "active")}>Confirm</Button>
-            <Button size="sm" variant="ghost" onClick={() => setStatus(selected, "review")}>Reject</Button>
+            <Button size="sm" variant="ghost" onClick={() => setStatus(selected, "review")}>Send to review</Button>
             <Button size="sm" variant="secondary" onClick={() => { window.location.href = `/simulation?supplier=${selected.id}`; }}>Simulate impact</Button>
           </div>
           <div className="evidence-request">
@@ -132,7 +127,7 @@ export function SupplierIntelligence() {
       {addOpen && (
         <div className="modal-backdrop" role="presentation" onMouseDown={() => setAddOpen(false)}>
           <Card className="modal" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="drawer-header"><div><span className="eyebrow">Manual supplier</span><h2>Add supplier</h2></div><button className="icon-button" onClick={() => setAddOpen(false)}><X size={18} /></button></div>
+            <div className="drawer-header"><div><span className="eyebrow">Manual supplier</span><h2>Add supplier</h2></div><button className="icon-button" aria-label="Close add supplier dialog" onClick={() => setAddOpen(false)}><X size={18} /></button></div>
             <form onSubmit={handleAdd}>
               <label className="field"><span>Supplier name</span><input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required /></label>
               <label className="field"><span>Domain</span><input value={form.domain} onChange={(event) => setForm({ ...form, domain: event.target.value })} placeholder="supplier.example" /></label>

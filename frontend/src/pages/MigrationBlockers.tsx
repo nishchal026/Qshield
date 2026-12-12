@@ -17,7 +17,7 @@ export function MigrationBlockers() {
   const blockers = snapshot.migrationTasks.filter((task) => task.status === "blocked");
   return (
     <div className="page">
-      <PageHeader title="Migration Blockers" description="Critical dependencies that prevent the target migration deadline" actions={<><Badge tone={mode === "mock" ? "warning" : "success"}>{mode === "mock" ? "Mock blocker data" : "Live blocker data"}</Badge><Button onClick={() => { window.location.href = "/simulation?supplier=sup-helix"; }}>Impact Simulation</Button></>} />
+      <PageHeader title="Migration Blockers" description="Critical dependencies that prevent the target migration deadline" actions={<><Badge tone={mode === "mock" ? "warning" : "neutral"}>{mode === "mock" ? "Mock blocker data" : "Live integration pending"}</Badge><Button onClick={() => { window.location.href = "/simulation?supplier=sup-helix"; }}>Impact Simulation</Button></>} />
       {blockers.length === 0 ? <Card className="state-card"><h2>No known blockers</h2><p>No migration task is marked blocked. Unknown dependencies remain possible.</p></Card> : blockers.map((task) => {
         const supplier = snapshot.suppliers.find((item) => item.id === task.supplierId);
         const product = snapshot.products.find((item) => item.id === task.productId);

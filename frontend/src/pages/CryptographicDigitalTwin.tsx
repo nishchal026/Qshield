@@ -23,8 +23,14 @@ export function CryptographicDigitalTwin() {
     if (!snapshot) return { nodes: [] as Node[], edges: [] as Edge[] };
     const nodes: Node[] = [{ id: snapshot.organization.id, name: snapshot.organization.name, type: "organization", x: 40, y: 210, detail: snapshot.organization.industry }];
     snapshot.suppliers.forEach((supplier, index) => nodes.push({ id: supplier.id, name: supplier.name, type: "supplier", x: 220, y: 38 + index * 88, detail: `Tier ${supplier.tier} supplier`, tier: supplier.tier, risk: supplier.readiness, confidence: supplier.evidenceStatus }));
-    snapshot.products.forEach((product, index) => nodes.push({ id: product.id, name: product.name, type: "product", x: 430, y: 38 + index * 112, detail: `${product.category} · PQC ${product.pqcCapable === null ? "unknown" : product.pqcCapable ? "capable" : "not capable"}`, risk: snapshot.suppliers.find((item) => item.id === product.supplierId)?.readiness, confidence: snapshot.suppliers.find((item) => item.id === product.supplierId)?.evidenceStatus }));
-    snapshot.assets.forEach((asset, index) => nodes.push({ id: asset.id, name: asset.name, type: "asset", x: 640, y: 70 + index * 140, detail: `${asset.algorithm} · ${asset.evidenceStatus}`, risk: asset.exposure === "confirmed" ? "blocked" : "partial", confidence: asset.evidenceStatus }));
+    snapshot.products.forEach((product, index) => {
+      const supplier = snapshot.suppliers.find((item) => item.id === product.supplierId);
+      nodes.push({ id: product.id, name: product.name, type: "product", x: 430, y: 38 + index * 112, detail: `${product.category} · PQC ${product.pqcCapable === null ? "unknown" : product.pqcCapable ? "capable" : "not capable"}`, tier: supplier?.tier, risk: supplier?.readiness, confidence: supplier?.evidenceStatus });
+    });
+    snapshot.assets.forEach((asset, index) => {
+      const supplier = snapshot.suppliers.find((item) => item.id === asset.supplierId);
+      nodes.push({ id: asset.id, name: asset.name, type: "asset", x: 640, y: 70 + index * 140, detail: `${asset.algorithm} · ${asset.evidenceStatus}`, tier: supplier?.tier, risk: asset.exposure === "confirmed" ? "blocked" : asset.exposure === "potential" ? "partial" : "unknown", confidence: asset.evidenceStatus });
+    });
     (snapshot.applications ?? []).forEach((application, index) => nodes.push({ id: application.id, name: application.name, type: "application", x: 850, y: 50 + index * 150, detail: `${application.owner} · ${application.criticality}`, risk: application.criticality === "critical" ? "blocked" : "partial", confidence: "observed" }));
     snapshot.businessServices.forEach((service, index) => nodes.push({ id: service.id, name: service.name, type: "service", x: 1040, y: 70 + index * 150, detail: `${service.criticality} · ${service.owner}`, risk: service.criticality === "critical" ? "blocked" : "partial", confidence: "inferred" }));
     const edges: Edge[] = snapshot.suppliers.map((supplier) => ({ id: `org-${supplier.id}`, source: snapshot.organization.id, target: supplier.id, status: "confirmed" }));
@@ -40,7 +46,7 @@ export function CryptographicDigitalTwin() {
 
   const nodes = useMemo(() => graph.nodes.filter((node) => {
     if (node.type === "supplier" || node.type === "product" || node.type === "asset") {
-      if (tier !== "all" && node.type === "supplier" && String(node.tier) !== tier) return false;
+      if (tier !== "all" && String(node.tier) !== tier) return false;
       if (risk !== "all" && node.risk !== risk) return false;
       if (confidence !== "all" && node.confidence !== confidence) return false;
     }
@@ -69,11 +75,11 @@ export function CryptographicDigitalTwin() {
 
   return (
     <div className="page graph-page">
-      <PageHeader title="Cryptographic Digital Twin" description="Fictional multi-tier supply-chain dependency graph" actions={<><Badge tone={mode === "mock" ? "warning" : "success"}>{mode === "mock" ? "Mock graph" : "Live graph"}</Badge><Button onClick={() => { window.location.href = `/simulation?supplier=${selectedNode?.type === "supplier" ? selectedNode.id : "sup-helix"}`; }}>Impact Simulation</Button></>} />
+      <PageHeader title="Cryptographic Digital Twin" description="Fictional multi-tier supply-chain dependency graph" actions={<><Badge tone={mode === "mock" ? "warning" : "neutral"}>{mode === "mock" ? "Mock graph" : "Live integration pending"}</Badge><Button onClick={() => { window.location.href = `/simulation?supplier=${selectedNode?.type === "supplier" ? selectedNode.id : "sup-helix"}`; }}>Impact Simulation</Button></>} />
       <div className="graph-toolbar">
         <select value={tier} onChange={(event) => setTier(event.target.value)}><option value="all">All tiers</option><option value="1">Tier 1</option><option value="2">Tier 2</option><option value="3">Tier 3</option></select>
         <select value={risk} onChange={(event) => setRisk(event.target.value)}><option value="all">All risk</option><option value="blocked">Blocked</option><option value="partial">Partial</option><option value="unknown">Unknown</option><option value="ready">Ready</option></select>
-        <select value={confidence} onChange={(event) => setConfidence(event.target.value)}><option value="all">All confidence</option><option>verified</option><option>confirmed</option><option>observed</option><option>inferred</option><option>unknown</option></select>
+        <select value={confidence} onChange={(event) => setConfidence(event.target.value)}><option value="all">All confidence</option><option>verified</option><option>confirmed</option><option>observed</option><option>claimed</option><option>inferred</option><option>stale</option><option>contradictory</option><option>unknown</option></select>
         <div className="graph-zoom"><button className="icon-button" onClick={() => setScale((value) => Math.max(.55, value - .1))}><Minus size={15} /></button><span>{Math.round(scale * 100)}%</span><button className="icon-button" onClick={() => setScale((value) => Math.min(1.8, value + .1))}><Plus size={15} /></button><button className="icon-button" onClick={resetView}><Maximize2 size={15} /></button></div>
       </div>
       <div className="graph-layout">

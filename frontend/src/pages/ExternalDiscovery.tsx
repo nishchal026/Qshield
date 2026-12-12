@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, Globe2, Radar, Search, ShieldCheck, X } from "lucide-react";
+import { Check, Globe2, Radar, Search, X } from "lucide-react";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -13,6 +13,15 @@ export function ExternalDiscovery() {
   const { snapshot, loading, error, mode, updateSnapshot } = useOrganization();
   const [tab, setTab] = useState<Tab>("DNS");
   const [running, setRunning] = useState(false);
+  const [discoveryPreferenceEnabled] = useState(() => {
+    try {
+      const settings: unknown = JSON.parse(localStorage.getItem("qshield:settings") ?? "{}");
+      return typeof settings === "object" && settings !== null && !Array.isArray(settings)
+        && "authorizedDiscovery" in settings && typeof settings.authorizedDiscovery === "boolean"
+        ? settings.authorizedDiscovery
+        : true;
+    } catch { return false; }
+  });
 
   const findings = useMemo(() => snapshot?.discoveryFindings ?? [], [snapshot]);
   const visible = findings.filter((finding) => finding.source === tab);
@@ -25,6 +34,7 @@ export function ExternalDiscovery() {
   }
 
   function startDiscovery() {
+    if (!snapshot?.organization.authorized || !discoveryPreferenceEnabled) return;
     setRunning(true);
     window.setTimeout(() => setRunning(false), 700);
   }
@@ -38,7 +48,7 @@ export function ExternalDiscovery() {
       <PageHeader
         title="External Discovery"
         description="Authorized external evidence for supply-chain identification"
-        actions={<Badge tone={mode === "mock" ? "warning" : "success"}>{mode === "mock" ? "Fictional Mock Results" : "Live Integration"}</Badge>}
+        actions={<Badge tone={mode === "mock" ? "warning" : "neutral"}>{mode === "mock" ? "Fictional Mock Results" : "Live Integration Pending"}</Badge>}
       />
       <div className="discovery-grid">
         <Card className="scope-card">
@@ -47,9 +57,10 @@ export function ExternalDiscovery() {
             <div><span>Authorization</span><strong>{snapshot.organization.authorized ? "Approved" : "Not approved"}</strong></div>
             <div><span>Mode</span><strong>{snapshot.organization.assessmentMode.replace(/-/g, " ")}</strong></div>
           </div>
-          <Button variant="primary" onClick={startDiscovery} disabled={running || !snapshot.organization.authorized}>
+          <Button variant="primary" onClick={startDiscovery} disabled={running || !snapshot.organization.authorized || !discoveryPreferenceEnabled}>
             <Radar size={15} />{running ? "Preparing mock results..." : "Run mock discovery"}
           </Button>
+          {!discoveryPreferenceEnabled && <p className="scope-note">Discovery is disabled by the saved Privacy Settings preference.</p>}
           <p className="scope-note">Browser-only mock preview. No DNS, CT or TLS network requests are performed.</p>
         </Card>
         <Card className="progress-card">
@@ -63,7 +74,7 @@ export function ExternalDiscovery() {
       <Card className="table-card">
         <div className="tab-row" role="tablist">
           {(["DNS", "Certificate Transparency", "authorized TLS"] as Tab[]).map((item) => (
-            <button key={item} className={tab === item ? "tab-active" : ""} onClick={() => setTab(item)} role="tab">{item}</button>
+            <button key={item} className={tab === item ? "tab-active" : ""} onClick={() => setTab(item)} role="tab" aria-selected={tab === item} tabIndex={tab === item ? 0 : -1}>{item}</button>
           ))}
         </div>
         {visible.length === 0 ? (
@@ -84,9 +95,8 @@ export function ExternalDiscovery() {
                     <td>
                       {finding.status === "inferred" ? (
                         <div className="table-actions">
-                          <button className="icon-button compact" title="Confirm" onClick={() => setStatus(finding, "confirmed")}><Check size={15} /></button>
-                          <button className="icon-button compact" title="Reject" onClick={() => setStatus(finding, "rejected")}><X size={15} /></button>
-                          <button className="icon-button compact" title="Investigate" onClick={() => setStatus(finding, "inferred")}><Search size={15} /></button>
+                          <button className="icon-button compact" title="Confirm" aria-label="Confirm finding" onClick={() => setStatus(finding, "confirmed")}><Check size={15} /></button>
+                          <button className="icon-button compact" title="Reject" aria-label="Reject finding" onClick={() => setStatus(finding, "rejected")}><X size={15} /></button>
                         </div>
                       ) : <span className="muted">Reviewed</span>}
                     </td>

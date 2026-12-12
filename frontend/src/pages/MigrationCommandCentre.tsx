@@ -11,7 +11,7 @@ function formatUsd(value: number) {
 function monthPosition(date: string) {
   const year = Number(date.slice(0, 4));
   const month = Number(date.slice(5, 7));
-  return ((year - 2026) * 12 + month - 1) / 60 * 100;
+  return Math.min(100, Math.max(0, ((year - 2026) * 12 + month - 1) / 60 * 100));
 }
 function spanPosition(start: string, end: string) {
   const left = monthPosition(start);
@@ -21,8 +21,7 @@ function spanPosition(start: string, end: string) {
 
 export function MigrationCommandCentre() {
   const { snapshot, loading, error, mode } = useOrganization();
-  const [strategy, setStrategy] = useState("replacement");
-  const taskFilter = useState("all")[0];
+  const [strategy, setStrategy] = useState<"retain" | "upgrade" | "replacement" | "redesign">("replacement");
   const visibleTasks = useMemo(() => snapshot?.migrationTasks ?? [], [snapshot]);
 
   if (loading) return <div className="page"><PageHeader title="Migration Command Centre" /><Card className="state-card"><div className="skeleton" /></Card></div>;
@@ -30,10 +29,13 @@ export function MigrationCommandCentre() {
   if (!snapshot) return <div className="page"><PageHeader title="Migration Command Centre" /><Card className="state-card"><h2>No migration plan</h2><p>Complete organization onboarding.</p></Card></div>;
 
   const totalCost = visibleTasks.reduce((sum, task) => sum + task.costUsd, 0);
-  const projectedEnd = snapshot.projectedCompletion ?? "2030-06-30";
+  const projectedEnd = snapshot.projectedCompletion;
   const deadline = snapshot.organization.targetDeadline;
-  const budgetFeasible = totalCost <= snapshot.organization.budgetUsd;
-  const deadlineFeasible = projectedEnd <= deadline;
+  const budgetFeasible = visibleTasks.length === 0 ? null : totalCost <= snapshot.organization.budgetUsd;
+  const deadlineFeasible = projectedEnd === null ? null : projectedEnd <= deadline;
+  const planFeasibility = deadlineFeasible === null || budgetFeasible === null
+    ? "Plan feasibility unknown"
+    : deadlineFeasible && budgetFeasible ? "Plan feasible" : "Plan infeasible";
 
   const strategies = {
     retain: { name: "Retain supplier", cost: totalCost, date: "2030-06-30", feasibility: "Infeasible" },
@@ -44,13 +46,13 @@ export function MigrationCommandCentre() {
 
   return (
     <div className="page command-page">
-      <PageHeader title="Migration Command Centre" description="Tasks, dependencies, milestones and strategy feasibility" actions={<><Badge tone={mode === "mock" ? "warning" : "success"}>{mode === "mock" ? "Mock migration plan" : "Live migration plan"}</Badge><Badge tone={deadlineFeasible && budgetFeasible ? "success" : "danger"}>{deadlineFeasible && budgetFeasible ? "Plan feasible" : "Plan infeasible"}</Badge></>} />
-      {(!deadlineFeasible || !budgetFeasible) && <Card className="infeasible-banner"><CircleAlert size={18} /><div><strong>Explicit infeasible-plan state</strong><p>The illustrative 2030 HSM dependency misses the December 2028 target. The current projected cost also requires comparison with the organization budget.</p></div></Card>}
+      <PageHeader title="Migration Command Centre" description="Tasks, dependencies, milestones and strategy feasibility" actions={<><Badge tone={mode === "mock" ? "warning" : "neutral"}>{mode === "mock" ? "Mock migration plan" : "Live integration pending"}</Badge><Badge tone={planFeasibility === "Plan feasible" ? "success" : planFeasibility === "Plan infeasible" ? "danger" : "neutral"}>{planFeasibility}</Badge></>} />
+      {deadlineFeasible === false || budgetFeasible === false ? <Card className="infeasible-banner"><CircleAlert size={18} /><div><strong>Explicit infeasible-plan state</strong><p>{deadlineFeasible === false ? "The illustrative 2030 HSM dependency misses the organization target." : "The current planned task cost exceeds the organization budget."}</p></div></Card> : null}
 
       <div className="command-metrics">
         <Card><span>Target deadline</span><strong>{deadline}</strong><Badge tone="warning">December 2028</Badge></Card>
-        <Card><span>Projected completion</span><strong>{projectedEnd}</strong><Badge tone={deadlineFeasible ? "success" : "danger"}>{deadlineFeasible ? "On target" : "Late"}</Badge></Card>
-        <Card><span>Planned cost</span><strong>{formatUsd(totalCost)}</strong><Badge tone={budgetFeasible ? "success" : "danger"}>{budgetFeasible ? "Within budget" : "Over budget"}</Badge></Card>
+        <Card><span>Projected completion</span><strong>{projectedEnd ?? "Unknown"}</strong><Badge tone={deadlineFeasible === null ? "neutral" : deadlineFeasible ? "success" : "danger"}>{deadlineFeasible === null ? "Unknown" : deadlineFeasible ? "On target" : "Late"}</Badge></Card>
+        <Card><span>Planned cost</span><strong>{visibleTasks.length === 0 ? "Unknown" : formatUsd(totalCost)}</strong><Badge tone={budgetFeasible === null ? "neutral" : budgetFeasible ? "success" : "danger"}>{budgetFeasible === null ? "Unknown" : budgetFeasible ? "Within budget" : "Over budget"}</Badge></Card>
       </div>
 
       <Card className="task-table-card">
@@ -76,8 +78,9 @@ export function MigrationCommandCentre() {
 
       <Card className="strategy-card">
         <div className="card-header"><div><span className="eyebrow">Strategy comparison</span><h2>Retain, upgrade, replace or redesign</h2></div></div>
+        <p className="demo-disclaimer">Illustrative fictional strategy estimates only; no migration optimization or backend calculation is performed.</p>
         <div className="strategy-grid">{Object.entries(strategies).map(([key, item]) => <button key={key} className={`strategy-option ${strategy === key ? "strategy-option--active" : ""}`} onClick={() => setStrategy(key)}><strong>{item.name}</strong><span>{formatUsd(item.cost)}</span><small>Projected {item.date}</small><Badge tone={item.feasibility === "Feasible" ? "success" : item.feasibility === "Conditional" ? "warning" : "danger"}>{item.feasibility}</Badge></button>)}</div>
-        <div className="selected-strategy"><CheckCircle2 size={16} /><p><strong>{strategies[strategy as keyof typeof strategies].name}</strong> selected for planning comparison. This selection does not modify the actual organization plan.</p></div>
+        <div className="selected-strategy"><CheckCircle2 size={16} /><p><strong>{strategies[strategy].name}</strong> selected for planning comparison. This selection does not modify the actual organization plan.</p></div>
       </Card>
     </div>
   );

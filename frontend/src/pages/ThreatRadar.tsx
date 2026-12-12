@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -23,15 +23,19 @@ export function ThreatRadar() {
 
   async function triggerEvidenceUpdate() {
     if (!snapshot) return;
+    let alreadyRecorded = false;
     await updateSnapshot((current) => {
-      const duplicate = (current.actionTasks ?? []).some((task) => task.sourceEventId === "ev-update-nimbus");
+      if ((current.threatEvents ?? []).some((item) => item.id === "ev-update-nimbus")) {
+        alreadyRecorded = true;
+        return current;
+      }
       const event: ThreatEvent = {
         id: "ev-update-nimbus",
         title: "Nimbus supplier evidence update received",
         severity: "high",
         category: "evidence",
         scope: "organizational-exposure",
-        confidence: "confirmed",
+        confidence: "claimed",
         source: "Fictional approved supplier evidence",
         timestamp: "2026-12-12T13:00:00Z",
         supplierId: "sup-nimbus",
@@ -47,14 +51,14 @@ export function ThreatRadar() {
           id: "ev-nimbus-update",
           subjectId: "prd-ledger-02",
           subjectType: "product",
-          status: "confirmed",
+          status: "claimed",
           source: "supplier claim",
           summary: "Fictional updated supplier commitment; independent verification is pending.",
           observedAt: "2026-12-12",
           fictional: true,
         }],
         threatEvents: [event, ...current.threatEvents ?? []],
-        actionTasks: duplicate ? current.actionTasks : [
+        actionTasks: [
           {
             id: "act-nimbus-replan",
             title: "Reconcile updated Nimbus Passport evidence",
@@ -77,7 +81,9 @@ export function ThreatRadar() {
         ].slice(0, 4),
       };
     });
-    setReassessment("Evidence update demo completed → Threat Radar event added → Action Centre task created → migration reassessment marked pending.");
+    setReassessment(alreadyRecorded
+      ? "This fictional evidence-update event was already recorded; no duplicate was created."
+      : "Evidence update demo completed → Threat Radar event added → Action Centre task created → migration reassessment marked pending.");
   }
 
   if (loading) return <div className="page"><PageHeader title="Quantum Threat Radar" /><Card className="state-card"><div className="skeleton" /></Card></div>;
@@ -86,7 +92,7 @@ export function ThreatRadar() {
 
   return (
     <div className="page radar-page">
-      <PageHeader title="Quantum Threat Radar" description="Demonstration intelligence feed mapped to Foray National Bank" actions={<><Badge tone={mode === "mock" ? "warning" : "success"}>{mode === "mock" ? "Mock Threat Feed" : "Live Integration Pending"}</Badge><Button onClick={triggerEvidenceUpdate}><RefreshCw size={14} />Trigger evidence update</Button></>} />
+      <PageHeader title="Quantum Threat Radar" description="Demonstration intelligence feed mapped to Foray National Bank" actions={<><Badge tone={mode === "mock" ? "warning" : "neutral"}>{mode === "mock" ? "Mock Threat Feed" : "Live Integration Pending"}</Badge><Button onClick={triggerEvidenceUpdate}><RefreshCw size={14} />Trigger evidence update</Button></>} />
       {reassessment && <div className="apply-banner"><AlertTriangle size={16} /><span>{reassessment}</span></div>}
       <Card className="evidence-filter radar-filter">
         <select value={severity} onChange={(event) => setSeverity(event.target.value)}><option value="all">All severity</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>

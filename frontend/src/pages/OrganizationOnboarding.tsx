@@ -4,6 +4,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { getApiAdapter } from "../api/adapters";
+import { useOrganization } from "../context/OrganizationContext";
 import type { AssessmentMode, Organization } from "../types/domain";
 
 const modes: { id: AssessmentMode; title: string; description: string; icon: typeof Search }[] = [
@@ -13,6 +14,7 @@ const modes: { id: AssessmentMode; title: string; description: string; icon: typ
 ];
 
 export function OrganizationOnboarding() {
+  const { updateSnapshot } = useOrganization();
   const [form, setForm] = useState({
     domain: "foray.example",
     industry: "Banking",
@@ -23,6 +25,12 @@ export function OrganizationOnboarding() {
   });
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [message, setMessage] = useState("");
+
+  function updateForm(changes: Partial<typeof form>) {
+    setForm((current) => ({ ...current, ...changes }));
+    setStatus("idle");
+    setMessage("");
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -49,7 +57,11 @@ export function OrganizationOnboarding() {
       assessmentMode: form.assessmentMode,
     };
     try {
-      await getApiAdapter().saveOrganizationOnboarding(organization);
+      const adapter = getApiAdapter();
+      await adapter.saveOrganizationOnboarding(organization);
+      if (adapter.mode === "mock") {
+        await updateSnapshot((current) => ({ ...current, organization }));
+      }
       setStatus("saved");
       setMessage("Organization assessment preferences saved.");
     } catch (error) {
@@ -65,15 +77,15 @@ export function OrganizationOnboarding() {
         <div className="onboarding-grid">
           <Card className="onboarding-card">
             <div className="card-header"><div><span className="eyebrow">Organization</span><h2>Assessment scope</h2></div><Building2 size={18} /></div>
-            <label className="field"><span>Organization domain</span><input value={form.domain} onChange={(event) => setForm({ ...form, domain: event.target.value })} placeholder="example.com" required /></label>
-            <label className="field"><span>Industry</span><select value={form.industry} onChange={(event) => setForm({ ...form, industry: event.target.value })}><option>Banking</option><option>Healthcare</option><option>Government</option><option>Energy</option><option>Technology</option><option>Other</option></select></label>
-            <label className="check-field"><input type="checkbox" checked={form.authorized} onChange={(event) => setForm({ ...form, authorized: event.target.checked })} /><span><strong>Authorized assessment</strong><small>I confirm that discovery and evidence collection are authorized for this domain.</small></span></label>
+            <label className="field"><span>Organization domain</span><input value={form.domain} onChange={(event) => updateForm({ domain: event.target.value })} placeholder="example.com" required /></label>
+            <label className="field"><span>Industry</span><select value={form.industry} onChange={(event) => updateForm({ industry: event.target.value })}><option>Banking</option><option>Healthcare</option><option>Government</option><option>Energy</option><option>Technology</option><option>Other</option></select></label>
+            <label className="check-field"><input type="checkbox" checked={form.authorized} onChange={(event) => updateForm({ authorized: event.target.checked })} /><span><strong>Authorized assessment</strong><small>I confirm that discovery and evidence collection are authorized for this domain.</small></span></label>
           </Card>
 
           <Card className="onboarding-card">
             <div className="card-header"><div><span className="eyebrow">Constraints</span><h2>Migration targets</h2></div></div>
-            <label className="field"><span>Budget (USD)</span><input type="number" min="0" value={form.budgetUsd} onChange={(event) => setForm({ ...form, budgetUsd: event.target.value })} required /></label>
-            <label className="field"><span>Target deadline</span><input type="date" value={form.targetDeadline} onChange={(event) => setForm({ ...form, targetDeadline: event.target.value })} required /></label>
+            <label className="field"><span>Budget (USD)</span><input type="number" min="0" value={form.budgetUsd} onChange={(event) => updateForm({ budgetUsd: event.target.value })} required /></label>
+            <label className="field"><span>Target deadline</span><input type="date" value={form.targetDeadline} onChange={(event) => updateForm({ targetDeadline: event.target.value })} required /></label>
           </Card>
         </div>
 
@@ -84,7 +96,7 @@ export function OrganizationOnboarding() {
               const Icon = mode.icon;
               return (
                 <label key={mode.id} className={`mode-option ${form.assessmentMode === mode.id ? "mode-option--active" : ""}`}>
-                  <input type="radio" name="assessmentMode" value={mode.id} checked={form.assessmentMode === mode.id} onChange={() => setForm({ ...form, assessmentMode: mode.id })} />
+                  <input type="radio" name="assessmentMode" value={mode.id} checked={form.assessmentMode === mode.id} onChange={() => updateForm({ assessmentMode: mode.id })} />
                   <Icon size={18} /><strong>{mode.title}</strong><p>{mode.description}</p>
                 </label>
               );
