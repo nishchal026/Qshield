@@ -3,6 +3,7 @@ import { AppShell } from "./components/AppShell";
 import { ExecutiveOverview } from "./pages/ExecutiveOverview";
 import { OrganizationOnboarding } from "./pages/OrganizationOnboarding";
 import { ExternalDiscovery } from "./pages/ExternalDiscovery";
+import { CbomIngestion } from "./pages/CbomIngestion";
 import { CryptographicInventory } from "./pages/CryptographicInventory";
 import { SupplierIntelligence } from "./pages/SupplierIntelligence";
 import { CryptographicDigitalTwin } from "./pages/CryptographicDigitalTwin";
@@ -26,6 +27,7 @@ export default function App() {
         <Route path="/onboarding" element={<OrganizationOnboarding />} />
         <Route path="/discovery" element={<ExternalDiscovery />} />
         <Route path="/inventory" element={<CryptographicInventory />} />
+        <Route path="/inventory/cbom" element={<CbomIngestion />} />
         <Route path="/suppliers" element={<SupplierIntelligence />} />
         <Route path="/digital-twin" element={<CryptographicDigitalTwin />} />
         <Route path="/risk" element={<QuantumRisk />} />

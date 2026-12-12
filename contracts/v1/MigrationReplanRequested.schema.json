@@ -1,6 +1,6 @@
 {
   "$id": "urn:qshield:contracts:v1:MigrationReplanRequested",
-  "title": "Qshield MigrationReplanRequested v1.0.0",
+  "title": "Qshield MigrationReplanRequested v1.2.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {

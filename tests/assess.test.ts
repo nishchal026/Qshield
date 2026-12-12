@@ -14,11 +14,38 @@ const rec = (over: Partial<Record<string, unknown>> = {}) =>
   ({ record_id: 'r1', component_id: 'c1', algorithm: 'RSA', ...over });
 
 describe.each(ROUTES)('POST %s', (route) => {
-  it('two RSA findings for one component: two results in input order', async () => {
+  it('two RSA findings for one component: two assessed results in input order', async () => {
     const { app } = testApp();
     const res = await post(app, fixture('approved-request.json'), route);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual(fixture('expected-placeholder-response.json'));
+    expect(res.body).toEqual(fixture('expected-assessment-response.json'));
+  });
+});
+
+describe('cryptographic engine over HTTP', () => {
+  it('classifies a mixed batch through the default rule, in order, within the v1 contract', async () => {
+    const records = [
+      rec({ record_id: 'pk', algorithm: 'ECDSA', curve: 'P-256', evidence_assurance: 'observed' }),
+      rec({ record_id: 'sym', algorithm: 'AES-256-GCM', evidence_assurance: 'used' }),
+      rec({ record_id: 'pqc', algorithm: 'ML-KEM-768', purpose: 'key_encapsulation', evidence_assurance: 'declared' }),
+      rec({ record_id: 'hyb', algorithm: 'X25519MLKEM768', evidence_assurance: 'observed' }),
+      rec({ record_id: 'aes', algorithm: 'AES' }),
+      rec({ record_id: 'unk', algorithm: 'FooCipher' }),
+    ];
+    const res = await post(testApp().app, { records });
+    expect(res.status).toBe(200);
+    const view = res.body.results.map((r: { record_id: string; status: string; priority: string | null; reason: string }) =>
+      [r.record_id, r.status, r.priority, /(Classified [a-z_]+|Not classified)/.exec(r.reason)?.[1]]);
+    expect(view).toEqual([
+      ['pk', 'assessed', 'medium', 'Classified vulnerable'],
+      ['sym', 'assessed', 'low', 'Classified post_quantum'],
+      ['pqc', 'assessed', 'low', 'Classified post_quantum'],
+      ['hyb', 'assessed', 'low', 'Classified transitional'],
+      ['aes', 'insufficient_data', null, 'Not classified'],
+      ['unk', 'not_assessed', null, 'Not classified'],
+    ]);
+    expect(res.body.results[1].reason).toMatch(/not a post-quantum \(PQC\) algorithm/);
+    expect(res.body.results[2].reason).toMatch(/a standardised post-quantum algorithm/);
   });
 });
 
@@ -179,5 +206,48 @@ describe('transport', () => {
     const line = JSON.parse(logger.lines[0]!);
     expect(line.path).toBe('/api/v1/assess');
     expect(Object.keys(line).sort()).toEqual(['duration_ms', 'level', 'method', 'msg', 'path', 'request_id', 'status']);
+  });
+});
+
+/* ------------------------------------------------------------------ assignment-completion checks (additive) */
+
+describe('default assessor wiring and result validation', () => {
+  it('the default app returns exactly assessRecord(record) = toAssessmentResult(assessCryptography(record)) for each record', async () => {
+    const { toAssessmentResult } = await import('../src/rules/assessRecord.js');
+    const { assessCryptography } = await import('../src/rules/crypto/engine.js');
+    const body = fixture('approved-request.json') as { records: AssessmentRecord[] };
+    for (const route of ROUTES) {
+      const res = await post(testApp().app, body, route);
+      expect(res.status).toBe(200);
+      expect(res.body.results).toEqual(body.records.map((r) => assessRecord(r)));
+      expect(res.body.results).toEqual(body.records.map((r) => toAssessmentResult(assessCryptography(r))));
+    }
+  });
+
+  it.each([
+    ['mismatched component_id', (r: AssessmentRecord) => ({ ...(assessRecord(r) as object), component_id: 'other' })],
+    ['unknown status', (r: AssessmentRecord) => ({ ...(assessRecord(r) as object), status: 'safe' })],
+    ['unknown priority', (r: AssessmentRecord) => ({ ...(assessRecord(r) as object), priority: 'urgent' })],
+    ['reason over 500 characters', (r: AssessmentRecord) => ({ ...(assessRecord(r) as object), reason: 'x'.repeat(501) })],
+    ['extra field (e.g. a score)', (r: AssessmentRecord) => ({ ...(assessRecord(r) as object), risk_score: 9.8 })],
+    ['missing reason', (r: AssessmentRecord) => { const { reason: _omit, ...rest } = assessRecord(r) as { reason: string }; return rest; }],
+  ] as const)('an invalid rule result (%s) is never returned: safe 500', async (_name, make) => {
+    const { app } = testApp({ assessor: make as never });
+    const res = await post(app, fixture('approved-request.json'));
+    expect(res.status).toBe(500);
+    expect(res.body.error.code).toBe('assessment_failed');
+    expect(res.body).not.toHaveProperty('results');
+  });
+
+  it('the /assess alias rejects and does not log confidential values either', async () => {
+    const { app, logger } = testApp();
+    const res = await post(app, { records: [rec({ algorithm: SECRET })] }, '/assess');
+    expect(res.status).toBe(400);
+    for (const text of [res.text, ...logger.lines]) expect(text).not.toContain('CONFIDENTIAL');
+    const ok = await post(app, fixture('approved-request.json'), '/assess');
+    expect(ok.status).toBe(200);
+    const line = JSON.parse(logger.lines.at(-1)!);
+    expect(Object.keys(line).sort()).toEqual(['duration_ms', 'level', 'method', 'msg', 'path', 'request_id', 'status']);
+    expect(line.path).toBe('/assess');
   });
 });

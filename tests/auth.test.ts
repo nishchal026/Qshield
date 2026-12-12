@@ -82,7 +82,7 @@ describe('v1 authentication', () => {
     expect((await request(app).get('/health')).status).toBe(200);
     const res = await request(app).post('/api/v1/assess').send(fixture('approved-request.json') as object);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual(fixture('expected-placeholder-response.json'));
+    expect(res.body).toEqual(fixture('expected-assessment-response.json'));
     expect((await request(app).post('/assess').send(fixture('approved-request.json') as object)).status).toBe(200);
   });
 

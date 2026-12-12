@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AssessmentRequestSchema, AssessmentResponseSchema } from './assessment.js';
+import { CbomIngestionRequestSchema, CbomIngestionSchema } from './cbom.js';
 import { CONTRACT_VERSION } from './common.js';
 import * as d from './domain.js';
 import * as e from './events.js';
@@ -40,6 +41,8 @@ export const ApiSchemas = {
   AssessmentRequest: AssessmentRequestSchema,
   AssessmentResponse: AssessmentResponseSchema,
   DomainEvent: e.DomainEventSchema,
+  CbomIngestionRequest: CbomIngestionRequestSchema,
+  CbomIngestion: CbomIngestionSchema,
 } as const;
 
 export const AllSchemas: Record<string, z.ZodType> = { ...ApiSchemas, ...DomainSchemas, ...IntegrationSchemas };

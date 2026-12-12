@@ -1,0 +1,243 @@
+{
+  "$id": "urn:qshield:contracts:v1:CbomIngestionRequest",
+  "title": "Qshield CbomIngestionRequest v1.2.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "artifact": {
+      "type": "object",
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "byte_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5242880
+        },
+        "spec_version": {
+          "type": "string",
+          "enum": [
+            "1.6"
+          ]
+        },
+        "serial_number": {
+          "type": "string",
+          "pattern": "^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "bom_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "file_name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$"
+        },
+        "component_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "sha256",
+        "byte_size",
+        "spec_version",
+        "component_count"
+      ],
+      "additionalProperties": false
+    },
+    "components": {
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source_path": {
+            "type": "string",
+            "pattern": "^components\\.\\d{1,5}(\\.components\\.\\d{1,5}){0,8}$"
+          },
+          "bom_ref_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "name_normalized": {
+            "type": "boolean"
+          },
+          "primitive": {
+            "type": "string",
+            "enum": [
+              "drbg",
+              "mac",
+              "block-cipher",
+              "stream-cipher",
+              "signature",
+              "hash",
+              "pke",
+              "xof",
+              "kdf",
+              "key-agree",
+              "kem",
+              "ae",
+              "combiner",
+              "other",
+              "unknown"
+            ]
+          },
+          "parameter_set": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "curve": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "cbc",
+              "ecb",
+              "ccm",
+              "gcm",
+              "cfb",
+              "ofb",
+              "ctr",
+              "other",
+              "unknown"
+            ]
+          },
+          "crypto_functions": {
+            "maxItems": 13,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "generate",
+                "keygen",
+                "encrypt",
+                "decrypt",
+                "digest",
+                "tag",
+                "keyderive",
+                "sign",
+                "verify",
+                "encapsulate",
+                "decapsulate",
+                "other",
+                "unknown"
+              ]
+            }
+          },
+          "oid": {
+            "type": "string",
+            "pattern": "^[0-2](\\.\\d{1,20}){1,30}$"
+          },
+          "nist_quantum_security_level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "classical_security_level": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "source_path",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "unparsed": {
+      "maxItems": 1000,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source_path": {
+            "type": "string",
+            "pattern": "^components\\.\\d{1,5}(\\.components\\.\\d{1,5}){0,8}$"
+          },
+          "asset_type": {
+            "type": "string",
+            "enum": [
+              "algorithm",
+              "certificate",
+              "protocol",
+              "related-crypto-material"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "missing_crypto_properties",
+              "missing_asset_type",
+              "unsupported_asset_type",
+              "key_material_not_read",
+              "invalid_algorithm_name",
+              "invalid_algorithm_properties",
+              "depth_limit"
+            ]
+          }
+        },
+        "required": [
+          "source_path",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "warnings": {
+      "maxItems": 2000,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "name_normalized",
+              "primitive_invalid",
+              "parameter_set_invalid",
+              "curve_invalid",
+              "mode_invalid",
+              "crypto_functions_invalid",
+              "quantum_level_invalid",
+              "classical_level_invalid",
+              "oid_invalid",
+              "serial_number_invalid",
+              "bom_version_invalid",
+              "primitive_not_mapped",
+              "parameter_set_not_used",
+              "ecb_mode_declared",
+              "declared_quantum_level_conflicts"
+            ]
+          },
+          "source_path": {
+            "type": "string",
+            "pattern": "^components\\.\\d{1,5}(\\.components\\.\\d{1,5}){0,8}$"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "artifact",
+    "components",
+    "unparsed",
+    "warnings"
+  ],
+  "additionalProperties": false
+}

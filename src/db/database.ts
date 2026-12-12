@@ -53,6 +53,24 @@ CREATE TRIGGER evidence_no_delete BEFORE DELETE ON evidence
   BEGIN SELECT RAISE(ABORT, 'evidence cannot be deleted'); END;
 `,
   },
+  {
+    // Phase 2.2 (additive): one append-only row per sanitized CBOM ingestion. Needed because neither the strict
+    // EvidenceRecord nor CryptographicAsset contract can hold the ingestion summary, per-component results and
+    // warnings. Reverse with: DROP TABLE cbom_ingestions; DELETE FROM schema_migrations WHERE version = 2.
+    version: 2,
+    sql: `
+CREATE TABLE cbom_ingestions (${SCOPE}, supplier_id TEXT NOT NULL, sha256 TEXT NOT NULL, ruleset_version TEXT NOT NULL,
+  received_at TEXT NOT NULL, doc TEXT NOT NULL CHECK (json_valid(doc)),
+  PRIMARY KEY (tenant_id, org_id, id),
+  UNIQUE (tenant_id, org_id, supplier_id, sha256, ruleset_version),
+  FOREIGN KEY (tenant_id, org_id, supplier_id) REFERENCES suppliers (tenant_id, org_id, id));
+CREATE INDEX ix_cbom_supplier ON cbom_ingestions (tenant_id, org_id, supplier_id, received_at);
+CREATE TRIGGER cbom_ingestions_no_update BEFORE UPDATE ON cbom_ingestions
+  BEGIN SELECT RAISE(ABORT, 'cbom_ingestions is append-only'); END;
+CREATE TRIGGER cbom_ingestions_no_delete BEFORE DELETE ON cbom_ingestions
+  BEGIN SELECT RAISE(ABORT, 'cbom_ingestions is append-only'); END;
+`,
+  },
 ];
 
 export function migrate(db: Db): void {

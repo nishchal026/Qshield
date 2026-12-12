@@ -6,6 +6,7 @@ import {
   Bell,
   Building2,
   Boxes,
+  FileJson2,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
@@ -40,6 +41,7 @@ const navigation = [
       { label: "Executive Overview", to: "/", icon: Gauge },
       { label: "External Discovery", to: "/discovery", icon: Globe2 },
       { label: "Cryptographic Inventory", to: "/inventory", icon: Boxes },
+      { label: "Supplier CBOM Ingestion", to: "/inventory/cbom", icon: FileJson2 },
       { label: "Supplier Intelligence", to: "/suppliers", icon: Users },
       { label: "Digital Twin", to: "/digital-twin", icon: Network },
       { label: "Risk & Blast Radius", to: "/risk", icon: Target },
@@ -104,7 +106,7 @@ export function AppShell() {
                   <NavLink
                     key={item.to}
                     to={item.to}
-                    end={item.to === "/"}
+                    end={item.to === "/" || item.to === "/inventory"}
                     className={({ isActive }) => `nav-item ${isActive ? "nav-item--active" : ""}`}
                     title={collapsed ? item.label : undefined}
                   >

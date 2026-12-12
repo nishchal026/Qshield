@@ -1,0 +1,634 @@
+{
+  "$id": "urn:qshield:contracts:v1:CbomIngestion",
+  "title": "Qshield CbomIngestion v1.2.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "tenant_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "org_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "supplier_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "received_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+    },
+    "received_by": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "artifact": {
+      "type": "object",
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "byte_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5242880
+        },
+        "spec_version": {
+          "type": "string",
+          "enum": [
+            "1.6"
+          ]
+        },
+        "serial_number": {
+          "type": "string",
+          "pattern": "^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "bom_version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "file_name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$"
+        },
+        "component_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "sha256",
+        "byte_size",
+        "spec_version",
+        "component_count"
+      ],
+      "additionalProperties": false
+    },
+    "integrity": {
+      "type": "object",
+      "properties": {
+        "digest_source": {
+          "type": "string",
+          "const": "client_computed"
+        },
+        "statement": {
+          "type": "string",
+          "maxLength": 400
+        }
+      },
+      "required": [
+        "digest_source",
+        "statement"
+      ],
+      "additionalProperties": false
+    },
+    "evidence_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "evidence_assurance": {
+      "type": "string",
+      "enum": [
+        "capability",
+        "declared",
+        "used",
+        "observed"
+      ]
+    },
+    "ruleset": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+        },
+        "standards_status_as_of": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "standards_status_as_of"
+      ],
+      "additionalProperties": false
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "components_in_document": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "cryptographic_entries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "extracted": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "assessed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "insufficient_data": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "not_assessed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "unparsed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "components_in_document",
+        "cryptographic_entries",
+        "extracted",
+        "assessed",
+        "insufficient_data",
+        "not_assessed",
+        "unparsed"
+      ],
+      "additionalProperties": false
+    },
+    "results": {
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source_path": {
+            "type": "string",
+            "pattern": "^components\\.\\d{1,5}(\\.components\\.\\d{1,5}){0,8}$"
+          },
+          "bom_ref_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "asset_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+          },
+          "declared": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+              },
+              "name_normalized": {
+                "type": "boolean"
+              },
+              "primitive": {
+                "type": "string",
+                "enum": [
+                  "drbg",
+                  "mac",
+                  "block-cipher",
+                  "stream-cipher",
+                  "signature",
+                  "hash",
+                  "pke",
+                  "xof",
+                  "kdf",
+                  "key-agree",
+                  "kem",
+                  "ae",
+                  "combiner",
+                  "other",
+                  "unknown"
+                ]
+              },
+              "parameter_set": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+              },
+              "curve": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "cbc",
+                  "ecb",
+                  "ccm",
+                  "gcm",
+                  "cfb",
+                  "ofb",
+                  "ctr",
+                  "other",
+                  "unknown"
+                ]
+              },
+              "crypto_functions": {
+                "maxItems": 13,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "generate",
+                    "keygen",
+                    "encrypt",
+                    "decrypt",
+                    "digest",
+                    "tag",
+                    "keyderive",
+                    "sign",
+                    "verify",
+                    "encapsulate",
+                    "decapsulate",
+                    "other",
+                    "unknown"
+                  ]
+                }
+              },
+              "oid": {
+                "type": "string",
+                "pattern": "^[0-2](\\.\\d{1,20}){1,30}$"
+              },
+              "nist_quantum_security_level": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6
+              },
+              "classical_security_level": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "assessment_input": {
+            "type": "object",
+            "properties": {
+              "record_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+              },
+              "component_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+              },
+              "algorithm": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+              },
+              "key_size_bits": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000
+              },
+              "curve": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+              },
+              "purpose": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+              },
+              "evidence_assurance": {
+                "type": "string",
+                "enum": [
+                  "capability",
+                  "declared",
+                  "used",
+                  "observed"
+                ]
+              }
+            },
+            "required": [
+              "record_id",
+              "component_id",
+              "algorithm"
+            ],
+            "additionalProperties": false
+          },
+          "result": {
+            "type": "object",
+            "properties": {
+              "record_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+              },
+              "component_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_assessed",
+                  "assessed",
+                  "insufficient_data"
+                ]
+              },
+              "priority": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "recommended_action": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "record_id",
+              "component_id",
+              "status",
+              "priority",
+              "reason",
+              "recommended_action"
+            ],
+            "additionalProperties": false
+          },
+          "detail": {
+            "type": "object",
+            "properties": {
+              "classification": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "vulnerable",
+                      "transitional",
+                      "post_quantum"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "security_basis": {
+                "type": "string",
+                "enum": [
+                  "standardised_pqc",
+                  "non_final_pqc",
+                  "classical_symmetric",
+                  "classical_hash",
+                  "quantum_vulnerable_public_key",
+                  "classically_weak",
+                  "composite",
+                  "unknown"
+                ]
+              },
+              "standard": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "standard_status": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "final",
+                      "draft",
+                      "selected",
+                      "historical_candidate"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "classical_weakness": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "identification_confidence": {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "medium",
+                  "low",
+                  "unknown"
+                ]
+              },
+              "missing": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              },
+              "conflicts": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              },
+              "explanation": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "classification",
+              "security_basis",
+              "standard",
+              "standard_status",
+              "classical_weakness",
+              "identification_confidence",
+              "missing",
+              "conflicts",
+              "explanation"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "source_path",
+          "asset_id",
+          "declared",
+          "assessment_input",
+          "result",
+          "detail"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "unparsed": {
+      "maxItems": 1000,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source_path": {
+            "type": "string",
+            "pattern": "^components\\.\\d{1,5}(\\.components\\.\\d{1,5}){0,8}$"
+          },
+          "asset_type": {
+            "type": "string",
+            "enum": [
+              "algorithm",
+              "certificate",
+              "protocol",
+              "related-crypto-material"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "missing_crypto_properties",
+              "missing_asset_type",
+              "unsupported_asset_type",
+              "key_material_not_read",
+              "invalid_algorithm_name",
+              "invalid_algorithm_properties",
+              "depth_limit"
+            ]
+          }
+        },
+        "required": [
+          "source_path",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "warnings": {
+      "maxItems": 4000,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "name_normalized",
+              "primitive_invalid",
+              "parameter_set_invalid",
+              "curve_invalid",
+              "mode_invalid",
+              "crypto_functions_invalid",
+              "quantum_level_invalid",
+              "classical_level_invalid",
+              "oid_invalid",
+              "serial_number_invalid",
+              "bom_version_invalid",
+              "primitive_not_mapped",
+              "parameter_set_not_used",
+              "ecb_mode_declared",
+              "declared_quantum_level_conflicts"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "client_parser",
+              "server_normalisation"
+            ]
+          },
+          "source_path": {
+            "type": "string",
+            "pattern": "^components\\.\\d{1,5}(\\.components\\.\\d{1,5}){0,8}$"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "code",
+          "origin",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "id",
+    "tenant_id",
+    "org_id",
+    "supplier_id",
+    "received_at",
+    "received_by",
+    "artifact",
+    "integrity",
+    "evidence_id",
+    "evidence_assurance",
+    "ruleset",
+    "summary",
+    "results",
+    "unparsed",
+    "warnings"
+  ],
+  "additionalProperties": false
+}

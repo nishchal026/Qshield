@@ -27,6 +27,7 @@ export const TRANSITIONS: Record<EvidenceState, readonly EvidenceState[]> = {
 };
 const SUBMITTABLE: readonly EvidenceState[] = ['unknown', 'inferred', 'claimed', 'observed', 'confirmed'];
 
+export interface SubmittedEvidence { stored: EvidenceRecord; others: EvidenceRecord[] }
 export interface EvidenceView { data: EvidenceRecord; meta: { version: number; expired: boolean } }
 export interface HistoryEntry {
   version: number; change: 'created' | 'transition' | 'contradicted' | 'stale';
@@ -72,6 +73,16 @@ export class SqliteEvidenceLifecycle implements EvidenceLifecycle {
 
   /** Validated submission. Returns the stored record (state may become `contradictory`). */
   async submit(ctx: AccessContext, input: EvidenceRecord): Promise<EvidenceView> {
+    const affected = this.submitSync(ctx, input);
+    await this.publishSubmitted(ctx, affected);
+    return this.view(ctx, affected.stored.id)!;
+  }
+
+  /**
+   * Synchronous part of `submit`: validates and stores the record (joining the caller's transaction if one is
+   * open, so callers can store evidence atomically with related rows). Call `publishSubmitted` after commit.
+   */
+  submitSync(ctx: AccessContext, input: EvidenceRecord): SubmittedEvidence {
     const ev = EvidenceRecordSchema.parse(input);
     if (ev.tenant_id !== ctx.tenant_id || ev.org_id !== ctx.org_id) {
       throw new ApiError(403, 'forbidden', 'Entity scope does not match the authenticated scope.');
@@ -110,9 +121,13 @@ export class SqliteEvidenceLifecycle implements EvidenceLifecycle {
       }
       return { stored, others };
     });
+    return affected;
+  }
+
+  /** Publishes the events for a committed `submitSync`. Delivery failures are logged, never thrown. */
+  async publishSubmitted(ctx: AccessContext, affected: SubmittedEvidence): Promise<void> {
     await this.emit(ctx, [affected.stored], 'added');
     if (affected.others.length) await this.emit(ctx, affected.others, 'updated');
-    return this.view(ctx, ev.id)!;
   }
 
   async record(ctx: AccessContext, evidence: EvidenceRecord): Promise<void> {

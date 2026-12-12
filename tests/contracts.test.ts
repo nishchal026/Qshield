@@ -26,6 +26,7 @@ describe('contract fixtures', () => {
     expect(AssessmentRequestSchema.safeParse(fixture('approved-request.json')).success).toBe(true);
     expect(AssessmentRequestSchema.safeParse(fixture('legacy-request.json')).success).toBe(true);
     expect(AssessmentResponseSchema.safeParse(fixture('expected-placeholder-response.json')).success).toBe(true);
+    expect(AssessmentResponseSchema.safeParse(fixture('expected-assessment-response.json')).success).toBe(true);
   });
 
   it('published JSON Schema artifacts are up to date (run npm run contracts:generate)', () => {

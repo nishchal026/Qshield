@@ -13,6 +13,8 @@ import { SqliteEvidenceLifecycle } from './repositories/sqliteEvidenceLifecycle.
 import { SqliteGraphRepository } from './repositories/sqliteGraphRepository.js';
 import { assessRecord, type RecordAssessor } from './rules/assessRecord.js';
 import { assessRouter } from './routes/assess.js';
+import { cbomRouter } from './routes/v1/cbom.js';
+import { CbomIngestionService } from './services/cbomIngestion.js';
 import { healthRouter } from './routes/health.js';
 import { evidenceRouter } from './routes/v1/evidence.js';
 import { graphRouter } from './routes/v1/graph.js';
@@ -32,7 +34,7 @@ export interface AppDeps {
 }
 
 /** Path prefixes of the authenticated v1 graph/evidence API. /health and /api/v1/assess are not included. */
-export const PROTECTED_V1_PATHS = ['/suppliers', '/product-versions', '/business-services', '/crypto-assets', '/graph', '/evidence'];
+export const PROTECTED_V1_PATHS = ['/suppliers', '/product-versions', '/business-services', '/crypto-assets', '/graph', '/evidence', '/cbom-ingestions'];
 
 export function createApp(deps: AppDeps = {}): Express {
   const config = { ...defaultConfig, ...deps.config };
@@ -64,8 +66,11 @@ export function createApp(deps: AppDeps = {}): Express {
   const events = deps.eventBus ?? new InMemoryEventBus(logger);
   const v1 = Router();
   v1.use(PROTECTED_V1_PATHS, authenticate(deps.authenticator ?? new ApiKeyAuthenticator([])), privacyGuard);
-  v1.use(graphRouter(new SqliteGraphRepository(db)));
-  v1.use(evidenceRouter(new SqliteEvidenceLifecycle(db, events, logger)));
+  const graph = new SqliteGraphRepository(db);
+  const evidence = new SqliteEvidenceLifecycle(db, events, logger);
+  v1.use(graphRouter(graph));
+  v1.use(evidenceRouter(evidence));
+  v1.use(cbomRouter(new CbomIngestionService(db, graph, evidence)));
   app.use('/api/v1', v1);
 
   app.use(notFound);

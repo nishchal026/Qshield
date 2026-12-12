@@ -61,11 +61,23 @@ export const CryptographicAssetSchema = z.strictObject({
   evidence_ids: EvidenceIds.optional(),
 });
 
+/**
+ * Customer-recorded protection requirement for the data a business service handles (contract 1.2, additive).
+ * Used for harvest-now-decrypt-later analysis. Absent means unknown: Qshield never assumes a value.
+ */
+export const DataProtectionSchema = z.strictObject({
+  sensitivity: z.enum(['public', 'internal', 'confidential', 'restricted', 'unknown']),
+  /** Years the data must stay confidential after it is captured; absent when not recorded. */
+  confidentiality_years: z.int().min(0).max(100).optional(),
+  rationale: z.string().max(500).optional(),
+});
+
 export const BusinessServiceSchema = z.strictObject({
   id: IdSchema,
   ...TenantScopeShape,
   alias: LabelSchema,
   business_impact: BusinessImpactSchema.optional(),
+  data_protection: DataProtectionSchema.optional(),
   value_at_risk: MoneySchema.optional(),
   deadline: DateSchema.optional(),
 });

@@ -5,6 +5,16 @@ import { calculateImpact } from "../simulation/impactEngine";
 
 const receivedAt = () => new Date().toISOString();
 
+/**
+ * Demo mode is an offline simulation: it never calls the backend assessment engine and never invents a
+ * classification, so it cannot contradict (or be mistaken for) a live backend finding. Results carry
+ * mode "mock"; only mode "real" results come from POST /api/v1/assess.
+ */
+export const DEMO_ASSESSMENT_REASON =
+  "Demo mode (offline simulation): not assessed. The live Qshield assessment engine was not called, so no classification is given and this is not a verified finding.";
+export const DEMO_ASSESSMENT_ACTION =
+  "Switch to live mode to assess this record with the backend cryptographic assessment engine.";
+
 export const mockAdapter: QshieldApiAdapter = {
   mode: "mock",
   async getHealth() {
@@ -53,18 +63,20 @@ export const mockAdapter: QshieldApiAdapter = {
   },
   async assessRecords(request: AssessmentRequest): Promise<ApiResult<AssessmentResponse>> {
     await Promise.resolve();
+    // Same payload validation as live mode, so demo mode accepts nothing the backend would reject.
+    const sanitized = sanitizeAssessmentRequest(request);
     return {
       mode: "mock",
       stale: false,
       receivedAt: receivedAt(),
       data: {
-        results: request.records.map((record) => ({
+        results: sanitized.records.map((record) => ({
           record_id: record.record_id,
           component_id: record.component_id,
           status: "not_assessed",
           priority: null,
-          reason: "Assessment rules are pending.",
-          recommended_action: null,
+          reason: DEMO_ASSESSMENT_REASON,
+          recommended_action: DEMO_ASSESSMENT_ACTION,
         })),
       },
     };
@@ -93,7 +105,7 @@ export const mockAdapter: QshieldApiAdapter = {
 };
 
 const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL;
-const API_BASE_URL = typeof configuredApiBaseUrl === "string" && configuredApiBaseUrl.trim()
+export const API_BASE_URL = typeof configuredApiBaseUrl === "string" && configuredApiBaseUrl.trim()
   ? configuredApiBaseUrl.replace(/\/$/, "")
   : "http://localhost:3000";
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;

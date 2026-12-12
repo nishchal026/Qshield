@@ -6,6 +6,7 @@ import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { getApiAdapter } from "../api/adapters";
 import { useOrganization } from "../context/OrganizationContext";
+import { browserStorage, clearLocalMappings } from "../cbom/localMapping";
 
 interface Settings {
   mode: "demo" | "live";
@@ -69,6 +70,7 @@ export function PrivacySettings() {
     localStorage.removeItem("qshield:onboarding");
     localStorage.removeItem("qshield:simulation-scenarios");
     localStorage.removeItem("qshield:settings");
+    clearLocalMappings(browserStorage()); // saved CBOM source mappings (qshield:cbom-mapping:<sha256>)
     setResetOpen(false);
     window.location.reload();
   }

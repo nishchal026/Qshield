@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "record_id": "record-01",
+      "component_id": "component-01",
+      "status": "assessed",
+      "priority": "high",
+      "reason": "Identified as RSA. Classified vulnerable: a quantum-vulnerable public-key algorithm. RSA security relies on integer factorisation, which Shor's algorithm solves on a cryptographically relevant quantum computer; no key size or curve prevents this. Missing: key size, purpose. Evidence assurance: capability; not proof of safety, deployment or a verified implementation. Key size not provided: it cannot change the quantum classification, but classical strength is unknown.",
+      "recommended_action": "Confirm the purpose, then plan migration to ML-KEM (FIPS 203) for key establishment or ML-DSA/SLH-DSA (FIPS 204/205) for signatures. Record the key size. Confirm whether the algorithm is deployed or can be negotiated; supported-only is not evidence that it is unused."
+    },
+    {
+      "record_id": "record-02",
+      "component_id": "component-01",
+      "status": "assessed",
+      "priority": "medium",
+      "reason": "Identified as RSA. Classified vulnerable: a quantum-vulnerable public-key algorithm. RSA security relies on integer factorisation, which Shor's algorithm solves on a cryptographically relevant quantum computer; no key size or curve prevents this. Evidence assurance: used; not proof of safety, deployment or a verified implementation. 2048-bit key: adequate classically, but no RSA key size resists Shor's algorithm.",
+      "recommended_action": "Plan migration to ML-DSA (FIPS 204) or SLH-DSA (FIPS 205); inventory the certificates and trust anchors that depend on this key."
+    }
+  ]
+}
