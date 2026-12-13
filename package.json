@@ -2,10 +2,10 @@
   "name": "qshield-api",
   "version": "0.1.0",
   "private": true,
-  "description": "Qshield V2 backend: privacy-first quantum supply chain intelligence API (Phase 1).",
+  "description": "Qshield V2 backend: privacy-first quantum supply chain intelligence API (Phase 2: backend core).",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
@@ -13,7 +13,12 @@
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "contracts:generate": "tsx scripts/generate-json-schemas.ts"
+    "contracts:generate": "tsx scripts/generate-json-schemas.ts",
+    "auth:create-key": "tsx scripts/create-api-key.ts",
+    "seed:demo": "tsx scripts/seed-demo.ts",
+    "passport:create-key": "tsx scripts/create-passport-key.ts",
+    "demo:start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-demo.ps1",
+    "demo:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stop-demo.ps1"
   },
   "dependencies": {
     "cors": "^2.8.6",

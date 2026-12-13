@@ -1,6 +1,6 @@
 {
   "$id": "urn:qshield:contracts:v1:SupplierInvitation",
-  "title": "Qshield SupplierInvitation v1.0.0",
+  "title": "Qshield SupplierInvitation v1.5.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
@@ -54,6 +54,7 @@
       "enum": [
         "pending",
         "accepted",
+        "declined",
         "expired",
         "revoked"
       ]

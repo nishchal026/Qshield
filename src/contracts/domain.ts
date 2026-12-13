@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   BusinessImpactSchema, ConfidenceSchema, DateSchema, EvidenceAssuranceSchema, EvidenceStateSchema, IdSchema,
-  LabelSchema, MoneySchema, NodeRefSchema, QuantumRiskSchema, TenantScopeShape, TimestampSchema,
+  LabelSchema, MigrationBudgetSchema, MigrationDeadlineSchema, MoneySchema, NodeRefSchema, QuantumRiskSchema, TenantScopeShape, TimestampSchema,
   TokenSchema,
 } from './common.js';
 
@@ -21,6 +21,12 @@ export const OrganizationSchema = z.strictObject({
   display_name: LabelSchema.optional(),
   sector: LabelSchema.optional(),
   created_at: TimestampSchema.optional(),
+  /** Contract 1.3 (additive). Absent = not configured; never defaulted or fabricated. Minor currency units. */
+  migration_budget: MigrationBudgetSchema.optional(),
+  /** Contract 1.3 (additive). Target date for completing the quantum-safe migration. Absent = not configured. */
+  migration_deadline: MigrationDeadlineSchema.optional(),
+  /** Contract 1.3 (additive). Set on every profile update. */
+  updated_at: TimestampSchema.optional(),
 });
 
 export const SupplierSchema = z.strictObject({
@@ -61,11 +67,23 @@ export const CryptographicAssetSchema = z.strictObject({
   evidence_ids: EvidenceIds.optional(),
 });
 
+/**
+ * Customer-recorded protection requirement for the data a business service handles (contract 1.2, additive).
+ * Used for harvest-now-decrypt-later analysis. Absent means unknown: Qshield never assumes a value.
+ */
+export const DataProtectionSchema = z.strictObject({
+  sensitivity: z.enum(['public', 'internal', 'confidential', 'restricted', 'unknown']),
+  /** Years the data must stay confidential after it is captured; absent when not recorded. */
+  confidentiality_years: z.int().min(0).max(100).optional(),
+  rationale: z.string().max(500).optional(),
+});
+
 export const BusinessServiceSchema = z.strictObject({
   id: IdSchema,
   ...TenantScopeShape,
   alias: LabelSchema,
   business_impact: BusinessImpactSchema.optional(),
+  data_protection: DataProtectionSchema.optional(),
   value_at_risk: MoneySchema.optional(),
   deadline: DateSchema.optional(),
 });
@@ -141,6 +159,8 @@ export const ConsentRecordSchema = z.strictObject({
   granted_at: TimestampSchema,
   expires_at: TimestampSchema.optional(),
   revoked_at: TimestampSchema.optional(),
+  /** Contract 1.5 (additive): tenant of the grantee organization (cross-organization consent, Phase 03). */
+  grantee_tenant_id: IdSchema.optional(),
 });
 
 export const ReadinessStageSchema = z.enum([
@@ -228,6 +248,42 @@ export const MigrationPlanSchema = z.strictObject({
 export const PASSPORT_SCHEMA_VERSION = '1.0';
 
 /**
+ * Contract 1.5 (additive): sanitized assessment summary covered by the passport signature. Counts describe the
+ * assessed product version only; they are not a statement that the product or any organization is quantum-safe.
+ */
+export const PassportAssessmentSchema = z.strictObject({
+  ruleset: z.strictObject({ id: TokenSchema, version: TokenSchema }),
+  methodology_version: TokenSchema,
+  scope: z.literal('product_version'),
+  assessed_at: TimestampSchema,
+  summary: z.strictObject({
+    assets: z.int().min(0),
+    assessed: z.int().min(0),
+    vulnerable: z.int().min(0),
+    transitional: z.int().min(0),
+    post_quantum: z.int().min(0),
+    hybrid: z.int().min(0),
+    unknown: z.int().min(0),
+    stale_evidence: z.int().min(0),
+    /** Supplier-level readiness from the intelligence engine (the supplier may own other products). */
+    supplier_readiness_class: z.enum(['ready', 'partially_ready', 'not_ready', 'insufficiently_assessed']).nullable(),
+    supplier_readiness_score: z.number().min(0).max(100).nullable(),
+    evidence_confidence: z.enum(['high', 'medium', 'low', 'unknown']),
+  }),
+  limitations: z.array(z.string().max(300)).max(20),
+});
+
+/** Contract 1.5 (additive): digest of an evidence record as it stood at issuance (SHA-256 of its JCS form). */
+export const PassportEvidenceDigestSchema = z.strictObject({
+  evidence_id: IdSchema,
+  kind: EvidenceKindSchema,
+  state: EvidenceStateSchema,
+  record_sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  content_sha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  expires_at: TimestampSchema.optional(),
+});
+
+/**
  * Product/version-specific Quantum Passport. Signing input = canonicalize(passport without `signature`
  * and `revocation`) per RFC 8785 (JCS); see canonical.ts.
  */
@@ -271,6 +327,10 @@ export const QuantumPassportSchema = z.strictObject({
     checked_at: TimestampSchema.optional(),
     revocation_id: IdSchema.optional(),
   }),
+  /** Contract 1.5 (additive, signed). */
+  assessment: PassportAssessmentSchema.optional(),
+  /** Contract 1.5 (additive, signed). */
+  evidence_digests: z.array(PassportEvidenceDigestSchema).max(500).optional(),
 });
 
 export type Organization = z.infer<typeof OrganizationSchema>;
@@ -290,3 +350,5 @@ export type MigrationBlocker = z.infer<typeof MigrationBlockerSchema>;
 export type ImpactSimulation = z.infer<typeof ImpactSimulationSchema>;
 export type MigrationPlan = z.infer<typeof MigrationPlanSchema>;
 export type QuantumPassport = z.infer<typeof QuantumPassportSchema>;
+export type PassportAssessment = z.infer<typeof PassportAssessmentSchema>;
+export type PassportEvidenceDigest = z.infer<typeof PassportEvidenceDigestSchema>;

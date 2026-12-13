@@ -1,0 +1,129 @@
+{
+  "$id": "urn:qshield:contracts:v1:PassportTrustStore",
+  "title": "Qshield PassportTrustStore v1.5.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "mode": {
+      "type": "string",
+      "const": "real"
+    },
+    "signing": {
+      "type": "object",
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "issuer_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "key_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "alg": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "Ed25519",
+                "ML-DSA-65"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "available",
+        "issuer_id",
+        "key_id",
+        "alg"
+      ],
+      "additionalProperties": false
+    },
+    "supported_algorithms": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "Ed25519",
+          "ML-DSA-65"
+        ]
+      }
+    },
+    "trusted_keys": {
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "issuer_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+          },
+          "key_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+          },
+          "alg": {
+            "type": "string",
+            "enum": [
+              "Ed25519",
+              "ML-DSA-65"
+            ]
+          },
+          "public_key_spki_b64url": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{16,4096}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "retired",
+              "compromised"
+            ]
+          }
+        },
+        "required": [
+          "issuer_id",
+          "key_id",
+          "alg",
+          "public_key_spki_b64url",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "statement": {
+      "type": "string",
+      "maxLength": 600
+    }
+  },
+  "required": [
+    "mode",
+    "signing",
+    "supported_algorithms",
+    "trusted_keys",
+    "statement"
+  ],
+  "additionalProperties": false
+}

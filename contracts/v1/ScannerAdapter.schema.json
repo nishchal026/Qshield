@@ -1,0 +1,41 @@
+{
+  "$id": "urn:qshield:contracts:v1:ScannerAdapter",
+  "title": "Qshield ScannerAdapter v1.5.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "available",
+        "not_connected"
+      ]
+    },
+    "input_format": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "statement": {
+      "type": "string",
+      "maxLength": 400
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "status",
+    "input_format",
+    "statement"
+  ],
+  "additionalProperties": false
+}

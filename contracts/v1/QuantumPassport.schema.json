@@ -1,6 +1,6 @@
 {
   "$id": "urn:qshield:contracts:v1:QuantumPassport",
-  "title": "Qshield QuantumPassport v1.0.0",
+  "title": "Qshield QuantumPassport v1.5.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
@@ -224,6 +224,214 @@
         "status"
       ],
       "additionalProperties": false
+    },
+    "assessment": {
+      "type": "object",
+      "properties": {
+        "ruleset": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+            }
+          },
+          "required": [
+            "id",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "methodology_version": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+        },
+        "scope": {
+          "type": "string",
+          "const": "product_version"
+        },
+        "assessed_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "summary": {
+          "type": "object",
+          "properties": {
+            "assets": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "assessed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "vulnerable": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "transitional": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "post_quantum": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "hybrid": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "stale_evidence": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "supplier_readiness_class": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "partially_ready",
+                    "not_ready",
+                    "insufficiently_assessed"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "supplier_readiness_score": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "evidence_confidence": {
+              "type": "string",
+              "enum": [
+                "high",
+                "medium",
+                "low",
+                "unknown"
+              ]
+            }
+          },
+          "required": [
+            "assets",
+            "assessed",
+            "vulnerable",
+            "transitional",
+            "post_quantum",
+            "hybrid",
+            "unknown",
+            "stale_evidence",
+            "supplier_readiness_class",
+            "supplier_readiness_score",
+            "evidence_confidence"
+          ],
+          "additionalProperties": false
+        },
+        "limitations": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      },
+      "required": [
+        "ruleset",
+        "methodology_version",
+        "scope",
+        "assessed_at",
+        "summary",
+        "limitations"
+      ],
+      "additionalProperties": false
+    },
+    "evidence_digests": {
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sanitized_cbom",
+              "supplier_attestation",
+              "questionnaire",
+              "external_discovery",
+              "document",
+              "manual_entry",
+              "passport",
+              "qshield_inference"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "inferred",
+              "confirmed",
+              "claimed",
+              "observed",
+              "verified",
+              "contradictory",
+              "stale",
+              "unknown"
+            ]
+          },
+          "record_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "content_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "kind",
+          "state",
+          "record_sha256"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [

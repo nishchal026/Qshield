@@ -1,0 +1,91 @@
+{
+  "$id": "urn:qshield:contracts:v1:MigrationAlternativeCreate",
+  "title": "Qshield MigrationAlternativeCreate v1.5.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "decision_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "decision_label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    },
+    "strategy": {
+      "type": "string",
+      "enum": [
+        "delay",
+        "upgrade",
+        "replace",
+        "retain",
+        "accelerate",
+        "custom"
+      ]
+    },
+    "supplier_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "adjustments": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+          },
+          "add_duration_days": {
+            "type": "integer",
+            "minimum": -3650,
+            "maximum": 3650
+          },
+          "add_cost_minor": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "estimate_source": {
+      "type": "string",
+      "enum": [
+        "user_estimate",
+        "fictional_demo",
+        "documented_assumption"
+      ]
+    },
+    "rationale": {
+      "type": "string",
+      "maxLength": 500
+    }
+  },
+  "required": [
+    "id",
+    "decision_id",
+    "label",
+    "strategy",
+    "adjustments",
+    "estimate_source"
+  ],
+  "additionalProperties": false
+}

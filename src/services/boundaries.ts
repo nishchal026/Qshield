@@ -43,7 +43,9 @@ export interface DiscoveryOrchestrator {
 
 export type PassportVerification =
   | { valid: true; trust: QuantumPassport['issuer']['trust'] }
-  | { valid: false; reason: 'bad_signature' | 'unsigned' | 'revoked' | 'expired' | 'unknown_issuer' | 'malformed' };
+  | { valid: false; reason: 'bad_signature' | 'unsigned' | 'revoked' | 'expired' | 'unknown_issuer' | 'malformed'
+    /* Phase 03 additions (implemented by services/passport/passportService.ts). */
+    | 'unsupported_algorithm' | 'not_yet_valid' | 'revocation_unknown' };
 
 export interface PassportVerifier {
   verify(passport: QuantumPassport, asOf: Date): Promise<PassportVerification>;
@@ -64,10 +66,16 @@ export interface CriticalPathAnalyzer {
   criticalPath(ctx: AccessContext, planId: string): Promise<string[]>;
 }
 
+/**
+ * @deprecated Unimplemented legacy signature: ImpactSimulation/MigrationPlan carry float `Money` and fractional effort.
+ * The working, integer-minor-unit engine is MigrationEngineService.simulate / .optimize (services/migration) behind
+ * POST /api/v1/migration/plans/:id/{simulate,optimize}. Kept only so existing imports compile; do not implement.
+ */
 export interface ImpactSimulator {
   simulate(ctx: AccessContext, simulation: ImpactSimulation): Promise<ImpactSimulation>;
 }
 
+/** @deprecated See ImpactSimulator: superseded by MigrationEngineService.optimize (integer planning model). */
 export interface MigrationOptimizer {
   plan(ctx: AccessContext, scopeId: string): Promise<MigrationPlan>;
 }

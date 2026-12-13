@@ -1,6 +1,6 @@
 {
   "$id": "urn:qshield:contracts:v1:BusinessService",
-  "title": "Qshield BusinessService v1.0.0",
+  "title": "Qshield BusinessService v1.5.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
@@ -43,6 +43,34 @@
       },
       "required": [
         "level"
+      ],
+      "additionalProperties": false
+    },
+    "data_protection": {
+      "type": "object",
+      "properties": {
+        "sensitivity": {
+          "type": "string",
+          "enum": [
+            "public",
+            "internal",
+            "confidential",
+            "restricted",
+            "unknown"
+          ]
+        },
+        "confidentiality_years": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "rationale": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "sensitivity"
       ],
       "additionalProperties": false
     },

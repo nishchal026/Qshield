@@ -1,0 +1,27 @@
+{
+  "$id": "urn:qshield:contracts:v1:MigrationBudget",
+  "title": "Qshield MigrationBudget v1.5.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "amount_minor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "currency": {
+      "type": "string",
+      "enum": [
+        "INR",
+        "USD",
+        "EUR",
+        "GBP"
+      ]
+    }
+  },
+  "required": [
+    "amount_minor",
+    "currency"
+  ],
+  "additionalProperties": false
+}

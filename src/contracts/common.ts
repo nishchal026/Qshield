@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** Version of the shared contract package. Bump MINOR for additive changes, MAJOR for breaking ones. */
-export const CONTRACT_VERSION = '1.0.0';
+export const CONTRACT_VERSION = '1.5.0';
 
 /** Opaque, sanitized identifier/alias. No slashes, spaces or path characters. */
 export const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -57,6 +57,26 @@ export const MoneySchema = z.strictObject({
   currency: z.string().regex(/^[A-Z]{3}$/),
 });
 
+/*
+ * Migration constraints (contract 1.3, additive). Budgets are integer MINOR units of a supported ISO 4217 currency
+ * (INR -> paise, USD/EUR -> cents, GBP -> pence), so no floating-point value is ever stored. An absent budget means
+ * "not configured" and is never the same as 0. Deadlines are ISO 8601 calendar dates validated as real days.
+ */
+/** Supported budget currencies and their minor-unit exponent (number of decimal places). */
+export const CURRENCY_MINOR_UNITS = { INR: 2, USD: 2, EUR: 2, GBP: 2 } as const;
+export const CurrencyCodeSchema = z.enum(['INR', 'USD', 'EUR', 'GBP']);
+
+export const MigrationBudgetSchema = z.strictObject({
+  /** Integer amount in minor units (e.g. paise for INR). 0 is a real, configured value. */
+  amount_minor: z.int().min(0).max(Number.MAX_SAFE_INTEGER),
+  currency: CurrencyCodeSchema,
+});
+
+/** Calendar date bounded to a plausible planning window; impossible dates (2026-02-30) are rejected. */
+export const MigrationDeadlineSchema = DateSchema.refine((d) => d >= '2000-01-01' && d <= '2100-12-31', {
+  message: 'must be between 2000-01-01 and 2100-12-31',
+});
+
 export const NodeKindSchema = z.enum([
   'organization', 'supplier', 'product_version', 'crypto_asset', 'business_service',
 ]);
@@ -89,6 +109,8 @@ export type QuantumRisk = z.infer<typeof QuantumRiskSchema>;
 export type BusinessImpact = z.infer<typeof BusinessImpactSchema>;
 export type Confidence = z.infer<typeof ConfidenceSchema>;
 export type Money = z.infer<typeof MoneySchema>;
+export type CurrencyCode = z.infer<typeof CurrencyCodeSchema>;
+export type MigrationBudget = z.infer<typeof MigrationBudgetSchema>;
 export type NodeRef = z.infer<typeof NodeRefSchema>;
 export type Permission = z.infer<typeof PermissionSchema>;
 export type AccessContext = z.infer<typeof AccessContextSchema>;

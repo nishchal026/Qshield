@@ -1,0 +1,55 @@
+{
+  "$id": "urn:qshield:contracts:v1:DiscoveryAuthorizationCreate",
+  "title": "Qshield DiscoveryAuthorizationCreate v1.5.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "supplier_ids": {
+      "minItems": 1,
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+      }
+    },
+    "sources": {
+      "minItems": 1,
+      "maxItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "cyclonedx_cbom_1_6"
+        ]
+      }
+    },
+    "expires_in_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365
+    },
+    "attestation": {
+      "type": "boolean",
+      "const": true
+    },
+    "statement": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "\\S"
+    }
+  },
+  "required": [
+    "id",
+    "supplier_ids",
+    "sources",
+    "expires_in_days",
+    "attestation"
+  ],
+  "additionalProperties": false
+}

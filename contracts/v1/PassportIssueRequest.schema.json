@@ -1,0 +1,26 @@
+{
+  "$id": "urn:qshield:contracts:v1:PassportIssueRequest",
+  "title": "Qshield PassportIssueRequest v1.5.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "supplier_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "product_version_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "validity_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365
+    }
+  },
+  "required": [
+    "supplier_id",
+    "product_version_id"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,54 @@
+{
+  "$id": "urn:qshield:contracts:v1:TrustEvidenceRequestCreate",
+  "title": "Qshield TrustEvidenceRequestCreate v1.5.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "invitation_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "requested_kinds": {
+      "minItems": 1,
+      "maxItems": 10,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "sanitized_cbom",
+          "supplier_attestation",
+          "questionnaire",
+          "external_discovery",
+          "document",
+          "manual_entry",
+          "passport",
+          "qshield_inference"
+        ]
+      }
+    },
+    "purpose": {
+      "type": "string",
+      "enum": [
+        "migration_assessment",
+        "passport_issuance",
+        "due_diligence"
+      ]
+    },
+    "due": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+    },
+    "note": {
+      "type": "string",
+      "maxLength": 300,
+      "pattern": "\\S"
+    }
+  },
+  "required": [
+    "invitation_id",
+    "requested_kinds",
+    "purpose"
+  ],
+  "additionalProperties": false
+}

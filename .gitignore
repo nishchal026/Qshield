@@ -3,5 +3,14 @@ dist/
 coverage/
 .env
 .env.*
+.env.local
 !.env.example
 *.log
+*.tsbuildinfo
+
+# Local data and dev credentials (Phase 2)
+data/
+*.db
+*.db-wal
+*.db-shm
+.qshield/

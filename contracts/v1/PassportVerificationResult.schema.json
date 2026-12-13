@@ -1,0 +1,252 @@
+{
+  "$id": "urn:qshield:contracts:v1:PassportVerificationResult",
+  "title": "Qshield PassportVerificationResult v1.5.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "mode": {
+      "type": "string",
+      "const": "real"
+    },
+    "verified_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+    },
+    "passport_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "valid",
+        "invalid_signature",
+        "untrusted_issuer",
+        "expired",
+        "not_yet_valid",
+        "revoked",
+        "unsupported_algorithm",
+        "malformed",
+        "unsigned",
+        "revocation_unknown"
+      ]
+    },
+    "valid": {
+      "type": "boolean"
+    },
+    "signature": {
+      "type": "object",
+      "properties": {
+        "algorithm": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "key_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "valid": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "algorithm",
+        "key_id",
+        "valid"
+      ],
+      "additionalProperties": false
+    },
+    "issuer": {
+      "type": "object",
+      "properties": {
+        "issuer_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trusted": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "key_status": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "active",
+                "retired",
+                "compromised"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "issuer_id",
+        "trusted",
+        "key_status"
+      ],
+      "additionalProperties": false
+    },
+    "revocation": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "revoked",
+            "not_checked"
+          ]
+        },
+        "revoked_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "key_compromise",
+                "superseded",
+                "evidence_invalidated",
+                "issuer_withdrawn",
+                "other"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "revoked_at",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "evidence_consistency": {
+      "type": "string",
+      "enum": [
+        "consistent",
+        "changed",
+        "not_checked"
+      ]
+    },
+    "checks": {
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string",
+            "enum": [
+              "schema",
+              "algorithm",
+              "issuer_trust",
+              "signature",
+              "issued_at",
+              "expiry",
+              "revocation",
+              "evidence_consistency"
+            ]
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "warn",
+              "not_checked"
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "check",
+          "result",
+          "detail"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "explanation": {
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 400
+      }
+    },
+    "statement": {
+      "type": "string",
+      "maxLength": 600
+    }
+  },
+  "required": [
+    "mode",
+    "verified_at",
+    "passport_id",
+    "status",
+    "valid",
+    "signature",
+    "issuer",
+    "revocation",
+    "evidence_consistency",
+    "checks",
+    "explanation",
+    "statement"
+  ],
+  "additionalProperties": false
+}
