@@ -13,8 +13,8 @@ Four pillars: (1) supply-chain quantum readiness, (2) migration deadline feasibi
 
 Current state and plan: `docs/IMPLEMENTATION_STATUS.md`, `docs/BASELINE_VALIDATION.md`, `docs/MASTER_ROADMAP.md`.
 Phases: 00 baseline ✅, 01 live organization ✅, 02 Quantum Intelligence and Migration Engine ✅ (`docs/PHASE_02_REPORT.md`),
-03 Trust, Automation and Final Product Completion (planned). Work proceeds phase by phase; do not start a phase until
-the user asks for it.
+03 Trust, Automation and Final Product Completion ✅ (`docs/FINAL_IMPLEMENTATION_REPORT.md`, uncommitted at the time of
+writing). This is the final planned phase; further work needs the user's request. Demo: `docs/DEMO_GUIDE.md`.
 
 ## Team ownership (preserve teammates' work)
 
@@ -44,19 +44,21 @@ services rather than creating parallel ones.
 ```
 src/contracts/     Zod schemas = single source of truth for API/domain/event types (CONTRACT_VERSION in common.ts)
 contracts/v1/      Generated JSON Schemas (npm run contracts:generate; a test fails if stale)
-src/routes/        health, assess (unauthenticated), v1/{graph,evidence,cbom,organization,intelligence,migration} (authenticated)
+src/routes/        health, assess (unauthenticated), v1/{graph,evidence,cbom,organization,intelligence,migration,passports,trust,operations} (authenticated)
 src/rules/         crypto assessment engine (catalog + engine) and RecordAssessor adapter
 src/services/      boundaries (interfaces), eventBus, accessControl, assessmentService, cbomIngestion, organizationSnapshot,
                    intelligence/ (context, supplierReadiness, riskPropagation, migrationBlockers),
-                   migration/ (criticalPath, planEvaluation, migrationEngine)
+                   migration/ (criticalPath, planEvaluation, migrationEngine), Phase 03: passport/ (keys, passportService),
+                   trust/trustNetwork, discovery/discoveryService, reassessment/reassessor, operations/operationsService
 src/repositories/  SqliteGraphRepository, SqliteEvidenceLifecycle, SqliteOrganizationRepository, SqliteMigrationRepository (tenant-scoped)
 src/db/            openDatabase + ordered migrations
 src/auth/, src/middleware/   local-dev API keys, auth, privacyGuard, logger, errors, jsonOnly
-scripts/           create-api-key.ts, generate-json-schemas.ts
+scripts/           create-api-key.ts, create-passport-key.ts, generate-json-schemas.ts, seed-demo.ts, start-demo.ps1, stop-demo.ps1
 fixtures/          request fixtures, v1/contracts.json (one valid example per schema), cbom/ demo CBOM (fictional)
 tests/             Vitest suites
-frontend/src/      pages/, components/ (live/ = Phase 02 live analytics pages), api/ (adapters, liveClient, liveMapping,
-                   liveIntelligence, liveAnalyticsApi), cbom/, data/forayDataset.ts (fictional), simulation/ (demo only)
+frontend/src/      pages/, components/ (live/ = live pages for Phase 02 analytics and Phase 03 trust/operations), api/ (adapters,
+                   liveClient, liveMapping, liveIntelligence, liveAnalyticsApi, livePhase03, livePhase03Api), cbom/,
+                   data/forayDataset.ts (fictional), simulation/ (demo only)
 docs/              API_V1, ARCHITECTURE, ASSESSMENT_ENGINE, CBOM_INGESTION, TEAM_CONTRACTS, status/roadmap docs
 prompts/           historical prompts (reference only)
 ```
@@ -75,8 +77,12 @@ npm run dev              # tsx watch src/server.ts
 npm start                # node dist/server.js
 npm run contracts:generate
 npm run auth:create-key -- --tenant t-demo --org org-demo --principal dev-1 \
-  --permissions graph:read,graph:write,evidence:read,evidence:write[,org:admin,plan:read,plan:write,simulation:run] [--file path] [--expires-days N]
-npm run seed:demo -- --db <dev db path>   # fictional Foray National Bank + plan-foray-pqc via the API; ephemeral key, never printed
+  --permissions graph:read,graph:write,evidence:read,evidence:write[,org:admin,plan:read,plan:write,simulation:run,...] [--file path]
+  [--token-file path] [--type user|supplier] [--expires-days N]
+npm run seed:demo -- --db <dev db path> [--with-supplier]   # fictional Foray National Bank + plan-foray-pqc via the API; ephemeral key, never printed
+                         # --with-supplier adds the fictional Helix supplier workspace t-helix/org-helix and an open evidence request
+npm run passport:create-key -- --file <key.json> --trust-file <trust.json> [--alg Ed25519|ML-DSA-65]   # 0600, refuses overwrite
+npm.cmd run demo:start   # Windows: scripts/start-demo.ps1 (keys under .qshield\demo, API :3000, UIs :5173/:5174); demo:stop
 
 # frontend (frontend/)
 npm ci
@@ -86,7 +92,8 @@ npm run dev              # vite (localhost:5173)
 
 Env vars are **not auto-loaded** from `.env`; set them in the shell. Backend: `HOST` (127.0.0.1), `PORT` (3000),
 `CORS_ORIGINS` (empty = no cross-origin), `BODY_LIMIT` (256kb), `QSHIELD_DB_PATH` (data/qshield.db),
-`QSHIELD_API_KEYS_FILE` / `QSHIELD_API_KEYS`. Frontend: `VITE_API_BASE_URL` (default http://localhost:3000),
+`QSHIELD_API_KEYS_FILE` / `QSHIELD_API_KEYS`, `QSHIELD_PASSPORT_SIGNING_KEY_FILE` / `QSHIELD_PASSPORT_TRUST_FILE` (optional;
+without a signing key passport issuance is 503). Frontend: `VITE_API_BASE_URL` (default http://localhost:3000),
 `VITE_API_MODE=real` (force live), dev-only `QSHIELD_DEV_TOKEN_FILE` / `QSHIELD_DEV_API_TARGET` (dev auth proxy).
 
 Only `frontend/vite.config.ts` may exist — never commit a `vite.config.js`: Vite loads it first and it silently
@@ -129,7 +136,10 @@ disabled the dev auth proxy before Phase 00.
   be indistinguishable from missing ones (404/422). Every new table is keyed `(tenant_id, org_id, id)`.
 - Permissions in use: `graph:read|write`, `evidence:read|write`, `org:admin` (only `PATCH /organization`),
   `plan:read|write` (migration planning), `simulation:run` (simulate/optimize, together with `plan:read`,
-  `graph:read`, `evidence:read`). Intelligence endpoints need `graph:read` + `evidence:read`. Snapshot
+  `graph:read`, `evidence:read`). Intelligence endpoints need `graph:read` + `evidence:read`. Phase 03: `passport:issue|verify|revoke`,
+  `supplier:invite` (enterprise), `supplier:respond` + `evidence:share` (supplier), `discovery:request`; reassessment,
+  actions, alerts and the decision report need `graph:read` + `evidence:read`. Cross-organization evidence is reachable
+  only through an accepted relationship and an active, unexpired, unrevoked grant (`/trust/grants/:id/evidence`). Snapshot
   evidence/CBOM sections require `evidence:read` and are reported `not_permitted` otherwise.
 - New endpoints: add the path to `PROTECTED_V1_PATHS` if it is under a new prefix, add permission checks, and add
   401/403/cross-tenant tests.
@@ -164,14 +174,17 @@ disabled the dev auth proxy before Phase 00.
 - **Mock vs live must stay distinguishable**: mock data is labelled fictional/demo and carries `mode: "mock"`; live
   results carry `mode: "real"`. Live data reaches pages only through `frontend/src/api/liveMapping.ts`
   (`snapshot.source === "live"`); live failures never fall back to demo data; analytics come only from backend engines
-  (Phase 02 pages via `LiveSwitch` + `api/liveAnalyticsApi.ts`, guarded by `api/liveIntelligence.ts`); features without
-  an engine are shown "not available" (route `LiveGate`), never computed in the browser. Never present the demo dataset or `simulation/impactEngine.ts` output as a real
+  (live pages via `LiveSwitch` + `api/liveAnalyticsApi.ts` / `api/livePhase03Api.ts`, guarded by `api/liveIntelligence.ts` /
+  `api/livePhase03.ts`); features without an engine are shown "not available" (`LiveGate`, now unused by routes, or an
+  explicit "not connected" state), never computed in the browser. Never present the demo dataset or `simulation/impactEngine.ts` output as a real
   calculation.
 - Unknown, missing or stale evidence is **uncertainty**, never evidence of safety. Absent `evidence_assurance` is
   unknown, never `capability`. Stored evidence states are never promoted; `verified` requires an independent principal.
 - A system is not quantum-safe just because one algorithm is post-quantum: hybrids, unprotected functions,
   incomplete inventories and unverified deployment all limit the claim.
 - A supplier CBOM is a declaration (`claimed`), not proof of deployment or absence.
+- A valid Quantum Passport proves origin and integrity of a signed document under the configured trust store, not that
+  its claims are true or that anything is quantum-safe. Its Ed25519 signature is not post-quantum.
 
 ## Testing requirements
 

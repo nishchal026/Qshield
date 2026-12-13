@@ -6,6 +6,7 @@ import { Card } from "../ui/Card";
 import { PageHeader } from "../ui/PageHeader";
 import { fetchSchedule, runOptimization } from "../../api/liveAnalyticsApi";
 import { FEASIBILITY_LABEL, feasibilityTone, formatMinorUnits, formatMoneyShort } from "../../api/liveIntelligence";
+import { LivePlanEditor } from "./LivePlanEditor";
 import { ExplanationList, InlineAnalyticError, LiveAnalyticError, LiveAnalyticLoading, LiveEmpty, PlanPicker, useLiveAnalytic, useLivePlans } from "./LiveAnalyticsKit";
 
 /** Live Migration Command Centre: stored plan schedule (CPM) and the backend optimizer's ranking. */
@@ -75,6 +76,7 @@ export function LiveCommandCentre() {
         </>)}
       </Card>
       <ExplanationList lines={ev.explanation} />
+      <LivePlanEditor planId={planId} currency={currency} onSaved={() => { schedule.reload(); optimization.reload(); }} />
       <p className="demo-disclaimer">Live backend calculation (schedule {schedule.data.generated_at}). Optimization evaluates only the plan's stored alternatives and is optimal only within that disclosed search space; it does not save a selection.</p>
     </div>
   );

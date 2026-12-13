@@ -123,6 +123,73 @@ CREATE TABLE supplier_commitments (${SCOPE}, supplier_id TEXT NOT NULL, ${DOC},
 CREATE INDEX ix_supplier_commitments_supplier ON supplier_commitments (tenant_id, org_id, supplier_id, id);
 `,
   },
+  {
+    // Phase 03 (additive): signed passports and revocations (append-only), the supplier trust network (invitations,
+    // evidence requests, consent records, scoped evidence grants, append-only status history), discovery
+    // authorizations and import jobs, and reassessment runs. No existing table is altered.
+    // Cross-organization tables carry the counterpart scope in indexed columns; every query binds the caller's own
+    // (tenant_id, org_id) to exactly one side. Invitation codes are stored as SHA-256 only.
+    // Manual rollback: DROP TABLE reassessment_runs; DROP TABLE discovery_jobs; DROP TABLE discovery_authorizations;
+    //   DROP TABLE trust_history; DROP TABLE evidence_grants; DROP TABLE consent_records; DROP TABLE evidence_requests;
+    //   DROP TABLE supplier_invitations; DROP TABLE passport_revocations; DROP TABLE passports;
+    //   DELETE FROM schema_migrations WHERE version = 5.
+    version: 5,
+    sql: `
+CREATE TABLE passports (${SCOPE}, supplier_id TEXT NOT NULL, product_version_id TEXT NOT NULL, key_id TEXT NOT NULL,
+  issued_at TEXT NOT NULL, valid_until TEXT NOT NULL, issued_by TEXT NOT NULL, doc TEXT NOT NULL CHECK (json_valid(doc)),
+  PRIMARY KEY (tenant_id, org_id, id),
+  FOREIGN KEY (tenant_id, org_id, supplier_id) REFERENCES suppliers (tenant_id, org_id, id),
+  FOREIGN KEY (tenant_id, org_id, product_version_id) REFERENCES product_versions (tenant_id, org_id, id));
+CREATE INDEX ix_passports_subject ON passports (tenant_id, org_id, supplier_id, product_version_id, issued_at);
+CREATE TRIGGER passports_no_update BEFORE UPDATE ON passports BEGIN SELECT RAISE(ABORT, 'passports are append-only'); END;
+CREATE TRIGGER passports_no_delete BEFORE DELETE ON passports BEGIN SELECT RAISE(ABORT, 'passports are append-only'); END;
+CREATE TABLE passport_revocations (${SCOPE}, passport_id TEXT NOT NULL, revoked_at TEXT NOT NULL, doc TEXT NOT NULL CHECK (json_valid(doc)),
+  PRIMARY KEY (tenant_id, org_id, id), UNIQUE (tenant_id, org_id, passport_id),
+  FOREIGN KEY (tenant_id, org_id, passport_id) REFERENCES passports (tenant_id, org_id, id));
+CREATE TRIGGER passport_revocations_no_update BEFORE UPDATE ON passport_revocations BEGIN SELECT RAISE(ABORT, 'passport_revocations is append-only'); END;
+CREATE TRIGGER passport_revocations_no_delete BEFORE DELETE ON passport_revocations BEGIN SELECT RAISE(ABORT, 'passport_revocations is append-only'); END;
+
+CREATE TABLE supplier_invitations (${SCOPE}, supplier_id TEXT NOT NULL, code_sha256 TEXT NOT NULL UNIQUE, status TEXT NOT NULL,
+  expires_at TEXT NOT NULL, counterpart_tenant_id TEXT, counterpart_org_id TEXT, ${DOC},
+  PRIMARY KEY (tenant_id, org_id, id),
+  CHECK ((counterpart_tenant_id IS NULL) = (counterpart_org_id IS NULL)),
+  FOREIGN KEY (tenant_id, org_id, supplier_id) REFERENCES suppliers (tenant_id, org_id, id));
+CREATE INDEX ix_invitations_counterpart ON supplier_invitations (counterpart_tenant_id, counterpart_org_id);
+CREATE TABLE evidence_requests (${SCOPE}, invitation_id TEXT NOT NULL, status TEXT NOT NULL,
+  counterpart_tenant_id TEXT NOT NULL, counterpart_org_id TEXT NOT NULL, ${DOC},
+  PRIMARY KEY (tenant_id, org_id, id),
+  FOREIGN KEY (tenant_id, org_id, invitation_id) REFERENCES supplier_invitations (tenant_id, org_id, id));
+CREATE INDEX ix_requests_counterpart ON evidence_requests (counterpart_tenant_id, counterpart_org_id, status);
+CREATE TABLE consent_records (${SCOPE}, purpose TEXT NOT NULL, grantee_tenant_id TEXT NOT NULL, grantee_org_id TEXT NOT NULL,
+  status TEXT NOT NULL, expires_at TEXT, ${DOC}, PRIMARY KEY (tenant_id, org_id, id));
+CREATE TABLE evidence_grants (${SCOPE}, grantee_tenant_id TEXT NOT NULL, grantee_org_id TEXT NOT NULL,
+  request_tenant_id TEXT NOT NULL, request_org_id TEXT NOT NULL, request_id TEXT NOT NULL, consent_id TEXT NOT NULL,
+  expires_at TEXT NOT NULL, revoked_at TEXT, ${DOC},
+  PRIMARY KEY (tenant_id, org_id, id),
+  FOREIGN KEY (tenant_id, org_id, consent_id) REFERENCES consent_records (tenant_id, org_id, id),
+  FOREIGN KEY (request_tenant_id, request_org_id, request_id) REFERENCES evidence_requests (tenant_id, org_id, id));
+CREATE INDEX ix_grants_grantee ON evidence_grants (grantee_tenant_id, grantee_org_id, id);
+CREATE TABLE trust_history (seq INTEGER PRIMARY KEY AUTOINCREMENT, owner_tenant_id TEXT NOT NULL, owner_org_id TEXT NOT NULL,
+  counterpart_tenant_id TEXT, counterpart_org_id TEXT, entity TEXT NOT NULL, entity_id TEXT NOT NULL,
+  from_status TEXT, to_status TEXT NOT NULL, actor_id TEXT NOT NULL, actor_org_id TEXT NOT NULL, at TEXT NOT NULL);
+CREATE INDEX ix_trust_history_owner ON trust_history (owner_tenant_id, owner_org_id, entity, entity_id, seq);
+CREATE TRIGGER trust_history_no_update BEFORE UPDATE ON trust_history BEGIN SELECT RAISE(ABORT, 'trust_history is append-only'); END;
+CREATE TRIGGER trust_history_no_delete BEFORE DELETE ON trust_history BEGIN SELECT RAISE(ABORT, 'trust_history is append-only'); END;
+
+CREATE TABLE discovery_authorizations (${SCOPE}, consent_id TEXT NOT NULL, expires_at TEXT NOT NULL, revoked_at TEXT, ${DOC},
+  PRIMARY KEY (tenant_id, org_id, id),
+  FOREIGN KEY (tenant_id, org_id, consent_id) REFERENCES consent_records (tenant_id, org_id, id));
+CREATE TABLE discovery_jobs (${SCOPE}, authorization_id TEXT NOT NULL, supplier_id TEXT NOT NULL, ${DOC},
+  PRIMARY KEY (tenant_id, org_id, id),
+  FOREIGN KEY (tenant_id, org_id, authorization_id) REFERENCES discovery_authorizations (tenant_id, org_id, id));
+CREATE TRIGGER discovery_jobs_no_delete BEFORE DELETE ON discovery_jobs BEGIN SELECT RAISE(ABORT, 'discovery_jobs cannot be deleted'); END;
+
+CREATE TABLE reassessment_runs (${SCOPE}, trigger_type TEXT NOT NULL, event_key TEXT, started_at TEXT NOT NULL,
+  doc TEXT NOT NULL CHECK (json_valid(doc)),
+  PRIMARY KEY (tenant_id, org_id, id), UNIQUE (tenant_id, org_id, event_key));
+CREATE INDEX ix_reassessment_runs_time ON reassessment_runs (tenant_id, org_id, started_at);
+`,
+  },
 ];
 
 /** Highest schema version this build knows. */

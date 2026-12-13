@@ -69,7 +69,8 @@ describe('GET /api/v1/organization/snapshot', () => {
     expect(Object.keys(s.analytics).sort()).toEqual([...ANALYTICS].sort());
     // Phase 02: computed on demand by their endpoints; the snapshot itself still carries no computed values.
     for (const k of ANALYTICS.filter((a) => a !== 'continuous_reassessment')) expect((s.analytics as Record<string, unknown>)[k]).toMatchObject({ status: 'available', endpoint: expect.stringMatching(/^\/(intelligence|migration)\//) });
-    expect(s.analytics.continuous_reassessment).toEqual({ status: 'not_available', reason: 'not_implemented', planned_phase: '03' });
+    // Phase 03: continuous reassessment is implemented (event-driven runs), served by /reassessment/runs.
+    expect(s.analytics.continuous_reassessment).toEqual({ status: 'available', endpoint: '/reassessment/runs' });
     const text = JSON.stringify(s);
     for (const fabricated of ['readiness_score', 'risk_score', 'projected_cost', 'projected_completion', 'feasible']) expect(text).not.toContain(fabricated);
   });

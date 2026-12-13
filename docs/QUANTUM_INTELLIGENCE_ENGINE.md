@@ -109,4 +109,6 @@ observed security incident**.
 - Commitments and CBOMs are claims; the engine reports them as such and never promotes evidence.
 - The Phase 01 `SupplierIntelligence.readiness` boundary is served by `SupplierReadinessService.readiness()`; the old
   float-based boundary types are kept untouched for compatibility.
-- No continuous reassessment (Phase 03): results reflect the data at request time.
+- Results reflect the data at request time. Since Phase 03, `services/reassessment/reassessor.ts` re-runs these same
+  calculations after relevant events and records the differences (no rule change, so `INTELLIGENCE_METHODOLOGY_VERSION`
+  stays 1.0); it does not cache or replace on-demand results.

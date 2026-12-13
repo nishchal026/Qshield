@@ -9,3 +9,5 @@ export * from './organization.js';
 export * from './migration.js';
 export * from './intelligence.js';
 export * from './registry.js';
+export * from './trust.js';
+export * from './operations.js';

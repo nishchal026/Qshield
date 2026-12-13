@@ -1,6 +1,6 @@
 {
   "$id": "urn:qshield:contracts:v1:ProductVersionUpdate",
-  "title": "Qshield ProductVersionUpdate v1.4.0",
+  "title": "Qshield ProductVersionUpdate v1.5.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {

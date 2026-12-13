@@ -29,6 +29,16 @@ import { SupplierReadinessService } from './services/intelligence/supplierReadin
 import { MigrationEngineService } from './services/migration/migrationEngine.js';
 import type { EventBus } from './services/boundaries.js';
 import { InMemoryEventBus } from './services/eventBus.js';
+import { operationsRouter } from './routes/v1/operations.js';
+import { passportRouter } from './routes/v1/passports.js';
+import { trustRouter } from './routes/v1/trust.js';
+import { DiscoveryService } from './services/discovery/discoveryService.js';
+import { OperationsService } from './services/operations/operationsService.js';
+import { PassportKeyring } from './services/passport/keys.js';
+import { PassportService } from './services/passport/passportService.js';
+import { ReassessmentService } from './services/reassessment/reassessor.js';
+import { TrustNetworkService } from './services/trust/trustNetwork.js';
+import type { AccessContext } from './contracts/index.js';
 
 export interface AppDeps {
   config?: Partial<AppConfig>;
@@ -40,15 +50,31 @@ export interface AppDeps {
   /** Resolves bearer tokens to AccessContext. Default has no keys, so every v1 graph/evidence call is denied. */
   authenticator?: Authenticator;
   eventBus?: EventBus;
+  /** Phase 03: passport signing key and trust store. Default: no signing key, empty trust store (issuance 503). */
+  passportKeyring?: PassportKeyring;
+  /** Phase 03: event-driven reassessment (default on). */
+  reassessment?: boolean;
+  /** Quiet period before a coalesced post-write reassessment runs (default 250 ms; 0 = synchronous, for tests). */
+  reassessmentDelayMs?: number;
 }
 
 /** Path prefixes of the authenticated v1 API. /health and /api/v1/assess are not included. */
-export const PROTECTED_V1_PATHS = ['/suppliers', '/product-versions', '/business-services', '/crypto-assets', '/graph', '/evidence', '/cbom-ingestions', '/organization', '/intelligence', '/migration'];
+export const PROTECTED_V1_PATHS = ['/suppliers', '/product-versions', '/business-services', '/crypto-assets', '/graph', '/evidence', '/cbom-ingestions', '/organization', '/intelligence', '/migration',
+  // Phase 03
+  '/passports', '/trust', '/discovery', '/reassessment', '/actions', '/alerts', '/reports'];
 
-export function createApp(deps: AppDeps = {}): Express {
+/** Successful writes under these prefixes trigger a reassessment of the caller's scope (after the response). */
+const REASSESS_ON_WRITE = /^\/api\/v1\/(suppliers|product-versions|business-services|crypto-assets|graph\/edges|organization|migration\/(plans|tasks|alternatives|commitments))(\/|$)/;
+
+export interface QshieldApp extends Express {
+  /** Phase 03 services exposed for the server process and tests (not routes). */
+  qshield?: { reassessment: ReassessmentService };
+}
+
+export function createApp(deps: AppDeps = {}): QshieldApp {
   const config = { ...defaultConfig, ...deps.config };
   const logger = deps.logger ?? consoleLogger;
-  const app = express();
+  const app: QshieldApp = express();
 
   app.disable('x-powered-by');
   app.use(requestContext(logger));
@@ -88,7 +114,34 @@ export function createApp(deps: AppDeps = {}): Express {
   const engine = new MigrationEngineService(intelligenceDeps);
   v1.use(intelligenceRouter({ deps: intelligenceDeps, readiness: new SupplierReadinessService(intelligenceDeps), risk: new RiskPropagationService(intelligenceDeps), engine }));
   v1.use(migrationRouter(migration, engine));
+
+  // Phase 03: passports, trust network, discovery, continuous reassessment, actions, alerts and reports.
+  const passports = new PassportService(db, intelligenceDeps, deps.passportKeyring ?? new PassportKeyring(null, []), events, logger);
+  const trust = new TrustNetworkService(db, passports, events, logger);
+  passports.setGrantCheck((ctx, owner, id) => trust.grantCoversPassport(ctx, owner, id));
+  const reassessment = new ReassessmentService(db, intelligenceDeps, engine, logger);
+  const reassessOn = deps.reassessment !== false;
+  if (reassessOn) {
+    reassessment.subscribe(events);
+    // Writes with no domain event (registry, plans, commitments) trigger a run once the response has been sent.
+    app.use((req, res, next) => {
+      if ((req.method === 'POST' || req.method === 'PATCH') && REASSESS_ON_WRITE.test(req.path)) {
+        res.on('finish', () => {
+          const ctx = res.locals.access as AccessContext | undefined;
+          if (ctx && res.statusCode >= 200 && res.statusCode < 300 && !/\/(simulate|optimize)$/.test(req.path)) {
+            reassessment.schedule(ctx, req.path.includes('/migration/commitments') ? 'supplier_migration_commitment' : 'registry_update', [], deps.reassessmentDelayMs ?? 250);
+          }
+        });
+      }
+      next();
+    });
+  }
+  const discovery = new DiscoveryService(db, cbom, reassessOn ? (ctx, supplierId) => { reassessment.trigger(ctx, 'discovery_import', null, [supplierId]); } : undefined);
+  v1.use(passportRouter(passports));
+  v1.use(trustRouter(trust));
+  v1.use(operationsRouter({ discovery, reassessment, operations: new OperationsService(intelligenceDeps, engine, passports, trust, reassessment), evidence }));
   app.use('/api/v1', v1);
+  app.qshield = { reassessment };
 
   app.use(notFound);
   app.use(errorHandler(logger));

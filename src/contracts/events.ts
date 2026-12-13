@@ -52,7 +52,8 @@ export const SupplierInvitationSchema = z.strictObject({
   /** Contact details are held outside shared contracts; this is an opaque reference. */
   contact_ref: IdSchema.optional(),
   requested_permissions: z.array(PermissionSchema).max(16),
-  status: z.enum(['pending', 'accepted', 'expired', 'revoked']),
+  /** `declined` is contract 1.5 (additive). */
+  status: z.enum(['pending', 'accepted', 'declined', 'expired', 'revoked']),
   invited_at: TimestampSchema,
   expires_at: TimestampSchema,
 });
@@ -67,6 +68,10 @@ export const EvidenceAccessGrantSchema = z.strictObject({
   granted_at: TimestampSchema,
   expires_at: TimestampSchema.optional(),
   revoked_at: TimestampSchema.optional(),
+  /** Contract 1.5 (additive): grantee tenant, the evidence request it answers and any shared passports. */
+  grantee_tenant_id: IdSchema.optional(),
+  request_id: IdSchema.optional(),
+  passport_ids: z.array(IdSchema).max(20).optional(),
 });
 
 export const EvidenceRequestSchema = z.strictObject({

@@ -15,7 +15,10 @@
     "test": "vitest run",
     "contracts:generate": "tsx scripts/generate-json-schemas.ts",
     "auth:create-key": "tsx scripts/create-api-key.ts",
-    "seed:demo": "tsx scripts/seed-demo.ts"
+    "seed:demo": "tsx scripts/seed-demo.ts",
+    "passport:create-key": "tsx scripts/create-passport-key.ts",
+    "demo:start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-demo.ps1",
+    "demo:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stop-demo.ps1"
   },
   "dependencies": {
     "cors": "^2.8.6",

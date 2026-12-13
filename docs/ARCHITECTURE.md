@@ -29,7 +29,7 @@ Explicit state machine (API_V1.md), optimistic `version`, append-only history wi
 
 ## Events (`InMemoryEventBus`, implements `EventBus`)
 `publish` validates against `DomainEventSchema`; synchronous in-process fan-out; handler failures are isolated and logged by id/type only. Evidence add/update/stale publish `supplier_evidence_update` (one per affected supplier/product version, resolved only through explicit ownership: supplier, product version → supplier, crypto asset → owner).
-**Limitations:** not durable — at-most-once, lost on restart or when no subscriber is registered; no outbox, retry or ordering guarantees across processes. Events are published after the DB commit, so a crash in between can drop an event; a publish failure is logged (`event_publish_failed`) and does not fail the committed request. Evidence on business services/organizations/unowned assets emits no event (no shared contract type yet). Nothing subscribes by default; migration replanning is **not** triggered automatically.
+**Limitations:** not durable — at-most-once, lost on restart or when no subscriber is registered; no outbox, retry or ordering guarantees across processes. Events are published after the DB commit, so a crash in between can drop an event; a publish failure is logged (`event_publish_failed`) and does not fail the committed request. Evidence on business services/organizations/unowned assets emits no event (no shared contract type yet). Since Phase 03 the reassessor subscribes (see below); it never publishes, so there is no event recursion.
 
 - **Passports**: per supplier product version; signing input = JCS (RFC 8785) of the passport minus `signature` and `revocation` (`passportSigningInput`).
 
@@ -53,3 +53,27 @@ routes/v1/migration.ts ────┼─> services/intelligence ─┼─ Sqlit
 - Simulation and optimization never write (`persisted: false`); planning writes go through the repository with the
   same validation, privacy guard, permission checks (`plan:*`, `simulation:run`) and tenant scoping as other v1 routes.
 - Details: `QUANTUM_INTELLIGENCE_ENGINE.md`, `MIGRATION_ENGINE.md`.
+
+## Phase 03: trust, automation and operations
+
+```
+routes/v1/passports.ts ──> services/passport  (keys: node:crypto Ed25519 / ML-DSA-65 if supported; JCS signing input)
+routes/v1/trust.ts ──────> services/trust      (invitations, requests, consent, grants, append-only trust_history)
+routes/v1/operations.ts ─┬> services/discovery (authorizations → CbomIngestionService; adapters, jobs)
+                         ├> services/reassessment (Reassessor: bus subscriber + post-response hook, coalesced 250 ms)
+                         └> services/operations   (actions, alerts, decision report from the Phase 02 engines)
+```
+
+- All new tables are in migration v5, keyed `(tenant_id, org_id, id)`; history and revocations are append-only.
+- **Cross-tenant sharing** is the only place where one organization reads another's data, and only through
+  `/trust/grants/:id/evidence`: the grant must name the caller's tenant/org as grantee, be active, unexpired and
+  unrevoked, and belong to an accepted relationship. The package is a projection of exactly the approved evidence
+  (no subject ids, tenant or org) and passports (their server-side revocation view stripped).
+- **Signing keys** are read once at start from `QSHIELD_PASSPORT_SIGNING_KEY_FILE`; the private key object never leaves
+  `services/passport/keys.ts` and is never serialized or logged. Verification trusts only the configured signing key and
+  the public keys in `QSHIELD_PASSPORT_TRUST_FILE`.
+- **Reassessment** recomputes readiness, blockers and active-plan feasibility with the existing on-demand engines and
+  stores a bounded run record with the differences from the previous run. It is in-process: events published while
+  the API is down are not replayed.
+- **Discovery** never contacts external systems: it imports browser-sanitized CycloneDX reports under an explicit,
+  expiring authorization. CryptoDrishti and active scanning are listed as `not_connected`.

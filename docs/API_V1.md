@@ -1,13 +1,13 @@
 # API v1
 
-Contract version **1.4.0** (`CONTRACT_VERSION` in `src/contracts/common.ts`, also returned by `/health`). JSON only (`Content-Type: application/json` on POST and PATCH, else 415). All responses carry `X-Request-Id` (a well-formed incoming one is reused).
+Contract version **1.5.0** (Phase 03; 1.4.0 = Phase 02) (`CONTRACT_VERSION` in `src/contracts/common.ts`, also returned by `/health`). JSON only (`Content-Type: application/json` on POST and PATCH, else 415). All responses carry `X-Request-Id` (a well-formed incoming one is reused).
 
 ## Authentication (Phase 2)
 | Route group | Auth |
 |---|---|
 | `GET /health` | none |
 | `POST /api/v1/assess`, `POST /assess` | **none** (Phase 1 compatibility). Stateless, persists nothing; bind to localhost. Adding auth here (`assessment:run`) is a breaking change scheduled with Rahul's adapter. |
-| `/api/v1/{suppliers,product-versions,business-services,crypto-assets,graph,evidence,cbom-ingestions,organization,intelligence,migration}/*` | `Authorization: Bearer <token>` + explicit permission (`PROTECTED_V1_PATHS` in `src/app.ts`) |
+| `/api/v1/{suppliers,product-versions,business-services,crypto-assets,graph,evidence,cbom-ingestions,organization,intelligence,migration}/*` and (Phase 03) `/api/v1/{passports,trust,discovery,reassessment,actions,alerts,reports}/*` | `Authorization: Bearer <token>` + explicit permission (`PROTECTED_V1_PATHS` in `src/app.ts`) |
 
 Tokens are local-development API keys (`qsk_` + 43 base64url chars). The server stores only their SHA-256, each bound to `tenant_id`, `org_id`, `principal_id`, `principal_type` and an explicit permission list (optional `expires_at`). That binding is the request's `AccessContext`; bodies may not contain `tenant_id`/`org_id` (strict schemas → 400) and every query is filtered by the caller's tenant + org. No keys configured = every protected request is 401. Keys are refused when `NODE_ENV=production`. Tokens and `Authorization` headers are never logged.
 
@@ -22,11 +22,12 @@ export QSHIELD_API_KEYS_FILE=.qshield/api-keys.json TOKEN=<printed token>
 | 401 | `unauthenticated` | missing/malformed/unknown/expired token (`WWW-Authenticate: Bearer`) |
 | 403 | `forbidden` | permission missing |
 | 404 | `not_found` |
-| 409 | `conflict`, `duplicate_edge`, `invalid_transition`, `version_conflict`, `duplicate_artifact`, `verified_record_locked`, `provenance_locked` |
+| 409 | `conflict`, `duplicate_edge`, `invalid_transition`, `version_conflict`, `duplicate_artifact`, `verified_record_locked`, `provenance_locked`, `duplicate_request`, `already_revoked`, `relationship_inactive` |
+| 410 | `invitation_expired` |
 | 422 | `invalid_reference`, `evidence_insufficient`, `invalid_initial_state`, `verification_not_allowed` | not in caller scope (other tenants' ids look identical to missing) |
 
 ## GET /health
-`200 {"status":"ok","service":"qshield-api","contract_version":"1.4.0"}`
+`200 {"status":"ok","service":"qshield-api","contract_version":"1.5.0"}`
 
 ## POST /api/v1/assess  (alias: POST /assess, from contract v0.2)
 Request: `{"records":[Record, ...]}` — 1..1000 records, body ≤ `BODY_LIMIT` (default 256kb).
@@ -122,6 +123,67 @@ curl -s -X POST $B/migration/plans/plan-foray-pqc/simulate -H "$H" -H "$J" -d '{
 curl -s -X POST $B/migration/plans/plan-foray-pqc/optimize -H "$H" -H "$J" -d '{}'
 ```
 
+### Phase 03: Quantum Readiness Passport, supplier trust, discovery, reassessment, operations
+
+All routes below are authenticated and tenant-scoped like the rest of v1. New permissions: `passport:issue`,
+`passport:verify`, `passport:revoke`, `supplier:invite`, `supplier:respond`, `evidence:share`, `discovery:request`.
+Methodology, trust model and limitations: `docs/FINAL_IMPLEMENTATION_REPORT.md`.
+
+**Quantum Readiness Passport.** Signed with Ed25519 through `node:crypto` (ML-DSA-65 only if the runtime supports it
+and the operator provisions such a key). The signature covers the JCS (RFC 8785) canonical form of every field except
+`signature` and `revocation`. Signing keys are loaded from `QSHIELD_PASSPORT_SIGNING_KEY_FILE`; trusted public keys
+from `QSHIELD_PASSPORT_TRUST_FILE`. Without a signing key, issuance is 503 `passport_signing_unavailable`.
+
+| Method & path | Permission | Notes |
+|---|---|---|
+| `POST /passports` | passport:issue + graph:read + evidence:read | `{supplier_id, product_version_id, validity_days? (1..365, default 90)}` → `{data: QuantumPassport, meta}` 201; the summary is computed from the stored assessment, never supplied; 422 `insufficient_information` if nothing is assessed |
+| `GET /passports`, `GET /passports/:id` | passport:verify | own passports (paged; `?supplier_id`); 404 across scopes |
+| `GET /passports/trust-store` | passport:verify | signing key id/alg availability, supported algorithms and trusted **public** keys only |
+| `POST /passports/verify` | passport:verify | `{passport}` → `PassportVerificationResult`: `valid`, `invalid_signature`, `untrusted_issuer`, `expired`, `not_yet_valid`, `revoked`, `unsupported_algorithm`, `malformed`, `unsigned`, or `revocation_unknown` (a foreign passport whose revocation state this workspace cannot see) |
+| `POST /passports/:id/revoke` | passport:revoke | `{reason}`; append-only revocation; 409 `already_revoked` |
+
+**Supplier trust network (enterprise side).**
+
+| Method & path | Permission | Notes |
+|---|---|---|
+| `POST /trust/invitations` | supplier:invite | `{supplier_id, requested_permissions?, expires_in_days? (1..30, default 14), note?}` → 201 `{data, invitation_code, notice}`; the `qsi_` code is shown **once**, only its SHA-256 is stored; 422 `self_invitation` |
+| `GET /trust/invitations`, `POST /trust/invitations/:id/revoke` | supplier:invite | codes are never listed |
+| `POST /trust/evidence-requests`, `GET /trust/evidence-requests` | supplier:invite | `{invitation_id, requested_kinds (1..10), purpose (migration_assessment \| passport_issuance \| due_diligence), due?, note?}` on an accepted relationship (403 `relationship_inactive`); 409 `duplicate_request` for an identical open request |
+| `GET /trust/grants/received` | evidence:read | grants issued to this organization |
+| `GET /trust/grants/:id/evidence` | evidence:read | `SharedEvidencePackage`: exactly the approved evidence (and passports), with no subject ids, tenant or org; 403 `grant_revoked` / `grant_expired` afterwards |
+
+**Supplier trust network (supplier side).**
+
+| Method & path | Permission | Notes |
+|---|---|---|
+| `POST /trust/invitations/accept`, `POST /trust/invitations/decline` | supplier:respond | `{code}`; 410 `invitation_expired`; 404 for unknown or reused codes |
+| `GET /trust/relationships` | supplier:respond | accepted relationships of this organization |
+| `GET /trust/inbox/evidence-requests` | supplier:respond | requests addressed to this organization |
+| `POST /trust/inbox/evidence-requests/:id/preview` | supplier:respond + evidence:share | `{evidence_ids, passport_ids?, expires_in_days (1..90)}` → the **exact** package the enterprise would receive; writes nothing |
+| `POST /trust/inbox/evidence-requests/:id/approve` | supplier:respond + evidence:share | same body → 201 consent record + grant; only kinds the request asked for (422 `out_of_requested_scope`); only active passports (422 `passport_not_active`) |
+| `POST /trust/inbox/evidence-requests/:id/decline` | supplier:respond | `{reason}` |
+| `GET /trust/grants/issued`, `POST /trust/grants/:id/revoke` | evidence:share | revocation takes effect for every later retrieval |
+| `GET /trust/history?entity=&id=` | any of supplier:invite, supplier:respond, evidence:share | append-only status history visible to both parties of the object |
+
+**Authorized discovery and scanner import.** QShield never scans or probes networks; it imports reports.
+
+| Method & path | Permission | Notes |
+|---|---|---|
+| `GET /discovery/adapters` | discovery:request | CycloneDX 1.6 import `available`; CryptoDrishti direct connector and active network discovery `not_connected` |
+| `POST /discovery/authorizations`, `GET /discovery/authorizations`, `POST /discovery/authorizations/:id/revoke` | discovery:request (+ graph:read to create) | `{id, supplier_ids (1..50), sources, expires_in_days (1..365), attestation: true, statement?}`; stored with a consent record |
+| `POST /discovery/imports` | discovery:request + graph:write + evidence:write | `{id, authorization_id, supplier_id, source, report}`: the sanitized CBOM request produced in the browser; refused without an active authorization covering the supplier and source (403 `discovery_not_authorized`, unknown id 422 `invalid_reference`); goes through the existing CBOM ingestion and assessment engine; duplicate artifact → job `failed` + 409 |
+| `GET /discovery/jobs` | discovery:request | job status, imported counts and provenance |
+
+**Continuous reassessment, actions, alerts, report** (`graph:read` + `evidence:read`).
+
+| Method & path | Notes |
+|---|---|
+| `GET /reassessment/runs` | recent runs (≤ 200 kept per organization), each with trigger, readiness/blocker/plan snapshot and the differences from the previous run |
+| `POST /reassessment/run` | `{stale_check?: boolean}` manual run; `stale_check` also needs evidence:write |
+| `GET /actions` | `ActionList` derived from blockers, evidence state, plan feasibility and passports; each with entity, reason, priority and source |
+| `GET /alerts` | `AlertList`: local evidence-driven alerts; `advisory_feed.connected` is always `false` (no external feed) |
+| `GET /reports/migration-decision` | `MigrationDecisionReport`: organization, constraints, inventory, readiness, blockers, critical path, simulated alternatives and recommendation, passports, assumptions and limitations; sections the key may not read are reported `not_permitted` |
+
 ### CBOM ingestion (Phase 2.2, Rahul)
 The browser parses the CBOM locally and sends only an approved, sanitized request; the raw CBOM is never accepted (400 `raw_cbom_not_accepted`). Details: [CBOM_INGESTION.md](CBOM_INGESTION.md).
 
@@ -172,11 +234,12 @@ curl -s -X POST $B/evidence/stale-check -H "$H" -H "$J" -d '{}'
 | Status | code |
 |---|---|
 | 400 | `validation_failed`, `invalid_json`, `raw_cbom_not_accepted`, `sensitive_content_rejected` |
-| 401 / 403 | `unauthenticated` / `forbidden`, `verification_not_independent` |
+| 401 / 403 | `unauthenticated` / `forbidden`, `verification_not_independent`, `relationship_inactive`, `grant_revoked`, `grant_expired`, `discovery_not_authorized` |
 | 404 | `not_found` |
 | 404 | `organization_not_provisioned` (GET /organization) |
 | 409 | `conflict`, `duplicate_edge`, `invalid_transition`, `version_conflict`, `duplicate_artifact`, `verified_record_locked`, `provenance_locked` |
-| 422 | `invalid_reference`, `evidence_insufficient`, `invalid_initial_state`, `verification_not_allowed`, `currency_mismatch`, `dependency_cycle`, `limit_exceeded` |
+| 422 | `invalid_reference`, `evidence_insufficient`, `invalid_initial_state`, `verification_not_allowed`, `currency_mismatch`, `dependency_cycle`, `limit_exceeded`, `self_invitation`, `out_of_requested_scope`, `passport_not_active`, `insufficient_information` |
 | 413 | `payload_too_large` |
 | 415 | `unsupported_media_type` (multipart, form, text, missing type) |
 | 500 | `assessment_failed` (rule threw / invalid rule output), `internal_error` |
+| 501 / 503 | `active_discovery_unavailable` / `passport_signing_unavailable` |

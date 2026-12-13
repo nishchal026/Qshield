@@ -4,12 +4,12 @@ import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { PageHeader } from "../ui/PageHeader";
-import { LiveAnalyticsError, fetchPlans } from "../../api/liveAnalyticsApi";
+import { LiveAnalyticsError, fetchPlans, type AnalyticsErrorKind } from "../../api/liveAnalyticsApi";
 import { createLatestGuard, type WirePlan } from "../../api/liveIntelligence";
 
 export type AnalyticState<T> =
   | { status: "loading"; data: null; error: null }
-  | { status: "error"; data: null; error: string }
+  | { status: "error"; data: null; error: string; errorKind?: AnalyticsErrorKind | null }
   | { status: "ready"; data: T; error: null };
 
 const messageOf = (cause: unknown) => cause instanceof LiveAnalyticsError ? cause.message : "The live analysis could not be loaded. No demo data was substituted.";
@@ -32,7 +32,7 @@ export function useLiveAnalytic<T>(load: (() => Promise<T>) | null, key: string)
     setState({ status: "loading", data: null, error: null });
     fn().then(
       (data) => { if (guard.current.isCurrent(ticket)) setState({ status: "ready", data, error: null }); },
-      (cause) => { if (guard.current.isCurrent(ticket)) setState({ status: "error", data: null, error: messageOf(cause) }); },
+      (cause) => { if (guard.current.isCurrent(ticket)) setState({ status: "error", data: null, error: messageOf(cause), errorKind: cause instanceof LiveAnalyticsError ? cause.kind : null }); },
     );
   }, [key, nonce]);
 

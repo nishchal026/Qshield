@@ -7,6 +7,8 @@ import * as e from './events.js';
 import * as o from './organization.js';
 import * as m from './migration.js';
 import * as i from './intelligence.js';
+import * as t from './trust.js';
+import * as op from './operations.js';
 
 /** Every published schema, by name. Single source for fixtures tests and JSON Schema generation. */
 export const DomainSchemas = {
@@ -73,6 +75,27 @@ export const ApiSchemas = {
   RiskPropagationReport: i.RiskPropagationReportSchema,
   BlastRadiusReport: i.BlastRadiusReportSchema,
   MigrationBlockerReport: i.MigrationBlockerReportSchema,
+  // Phase 03 (contract 1.5)
+  PassportIssueRequest: t.PassportIssueRequestSchema,
+  PassportRecord: t.PassportRecordSchema,
+  PassportVerificationResult: t.PassportVerificationResultSchema,
+  PassportTrustStore: t.PassportTrustStoreSchema,
+  TrustInvitation: t.TrustInvitationSchema,
+  TrustInvitationCreate: t.TrustInvitationCreateSchema,
+  TrustEvidenceRequest: t.TrustEvidenceRequestSchema,
+  TrustEvidenceRequestCreate: t.TrustEvidenceRequestCreateSchema,
+  EvidenceRequestApprove: t.EvidenceRequestApproveSchema,
+  EvidenceGrantView: t.EvidenceGrantViewSchema,
+  SharedEvidencePackage: t.SharedEvidencePackageSchema,
+  TrustHistoryEntry: t.TrustHistoryEntrySchema,
+  DiscoveryAuthorizationCreate: t.DiscoveryAuthorizationCreateSchema,
+  DiscoveryAuthorization: t.DiscoveryAuthorizationSchema,
+  DiscoveryJobView: t.DiscoveryJobViewSchema,
+  ScannerAdapter: t.ScannerAdapterSchema,
+  ReassessmentRun: op.ReassessmentRunSchema,
+  ActionList: op.ActionListSchema,
+  AlertList: op.AlertListSchema,
+  MigrationDecisionReport: op.MigrationDecisionReportSchema,
 } as const;
 
 export const AllSchemas: Record<string, z.ZodType> = { ...ApiSchemas, ...DomainSchemas, ...IntegrationSchemas };

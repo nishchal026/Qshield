@@ -1,6 +1,6 @@
 {
   "$id": "urn:qshield:contracts:v1:MigrationPlan",
-  "title": "Qshield MigrationPlan v1.4.0",
+  "title": "Qshield MigrationPlan v1.5.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {

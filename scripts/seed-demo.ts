@@ -134,28 +134,53 @@ export interface SeedReport {
   organization: 'updated' | 'unchanged';
   revision: number;
   plan_baseline: 'updated' | 'unchanged';
+  /** Phase 03 (only with withSupplier): the fictional Helix supplier workspace and trust relationship. */
+  supplier?: { tenant_id: string; org_id: string; created: string[]; existing: string[]; relationship: 'created' | 'existing'; evidence_request: 'created' | 'existing' };
 }
 
+/*
+ * Phase 03 (opt-in, --with-supplier): a separate FICTIONAL supplier organization "Helix Core Banking" in its own
+ * tenant, with its own registry and evidence, plus a real trust relationship created through the API: Foray invites
+ * Helix (one-time code held in memory only), Helix accepts, and Foray opens an evidence request. Approval is left to
+ * the live demonstration (it is the supplier's decision).
+ */
+export const SUPPLIER_WORKSPACE = { tenant: 't-helix', org: 'org-helix' } as const;
+const helixAt = '2027-01-04T09:00:00Z';
+export const SUPPLIER_STEPS: readonly { path: string; body: Record<string, unknown> }[] = [
+  { path: '/api/v1/suppliers', body: { id: 'helix-self', alias: 'Helix Core Banking (fictional) - own products', is_anonymous: false } },
+  { path: '/api/v1/product-versions', body: { id: 'helix-ledger', supplier_id: 'helix-self', product_alias: 'Helix core ledger', version: '2026.4' } },
+  { path: '/api/v1/evidence', body: { id: 'ev-helix-attest', subject: ref('product_version', 'helix-ledger'), kind: 'supplier_attestation', state: 'claimed', source: { type: 'supplier' }, collected_at: helixAt, expires_at: '2027-07-01T00:00:00Z', confidence: { level: 'medium' }, verification: { status: 'unverified' }, content_sha256: 'c3a1d0f6f4b0d3e1a2b4c6d8e0f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7' } },
+  { path: '/api/v1/evidence', body: { id: 'ev-helix-roadmap', subject: ref('product_version', 'helix-ledger'), kind: 'document', state: 'claimed', source: { type: 'supplier' }, collected_at: helixAt, confidence: { level: 'low' }, verification: { status: 'unverified' } } },
+  { path: '/api/v1/evidence', body: { id: 'ev-helix-internal', subject: ref('supplier', 'helix-self'), kind: 'questionnaire', state: 'claimed', source: { type: 'supplier' }, collected_at: helixAt, confidence: { level: 'low' }, verification: { status: 'unverified' } } },
+  { path: '/api/v1/crypto-assets', body: { id: 'helix-ledger-tls', owner: ref('product_version', 'helix-ledger'), component_id: 'ledger-tls', algorithm: 'ECDHE', curve: 'secp256r1', purpose: 'key_exchange', evidence_state: 'claimed', evidence_ids: ['ev-helix-attest'] } },
+  { path: '/api/v1/crypto-assets', body: { id: 'helix-ledger-hybrid', owner: ref('product_version', 'helix-ledger'), component_id: 'ledger-hybrid-kex', algorithm: 'X25519MLKEM768', purpose: 'key_exchange', evidence_state: 'claimed', evidence_ids: ['ev-helix-attest'] } },
+];
+
 const silent: Logger = { info() {}, warn() {}, error() {} };
-const PERMISSIONS: Permission[] = ['graph:read', 'graph:write', 'evidence:read', 'evidence:write', 'org:admin', 'plan:read', 'plan:write'];
+const PERMISSIONS: Permission[] = ['graph:read', 'graph:write', 'evidence:read', 'evidence:write', 'org:admin', 'plan:read', 'plan:write', 'supplier:invite'];
+const SUPPLIER_PERMISSIONS: Permission[] = ['graph:read', 'graph:write', 'evidence:read', 'evidence:write', 'org:admin', 'supplier:respond'];
 
 /** Seeds the fictional organization into the SQLite file at dbPath. Throws (without response bodies) on failure. */
-export async function seedDemo(opts: { dbPath: string; tenant: string; org: string }): Promise<SeedReport> {
+export async function seedDemo(opts: { dbPath: string; tenant: string; org: string; withSupplier?: boolean }): Promise<SeedReport> {
   if (process.env.NODE_ENV === 'production') throw new Error('seed:demo is a development tool and refuses NODE_ENV=production.');
   const token = generateToken(); // in memory only
-  const authenticator = new ApiKeyAuthenticator([{ sha256: hashToken(token), tenant_id: opts.tenant, org_id: opts.org, principal_id: 'demo-seed', principal_type: 'service', permissions: PERMISSIONS }]);
+  const supplierToken = generateToken(); // in memory only (supplier workspace)
+  const authenticator = new ApiKeyAuthenticator([
+    { sha256: hashToken(token), tenant_id: opts.tenant, org_id: opts.org, principal_id: 'demo-seed', principal_type: 'service', permissions: PERMISSIONS },
+    { sha256: hashToken(supplierToken), tenant_id: SUPPLIER_WORKSPACE.tenant, org_id: SUPPLIER_WORKSPACE.org, principal_id: 'helix-demo-seed', principal_type: 'supplier', permissions: SUPPLIER_PERMISSIONS },
+  ]);
   const db = openDatabase(opts.dbPath);
-  const app = createApp({ db, authenticator, logger: silent });
+  const app = createApp({ db, authenticator, logger: silent, reassessment: false }); // seeding writes fixtures only
   const server = app.listen(0, '127.0.0.1');
   await new Promise<void>((ok, fail) => { server.once('listening', ok); server.once('error', fail); });
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const call = async (method: string, path: string, body?: unknown) => {
+  const call = async (method: string, path: string, body?: unknown, as = token) => {
     const res = await fetch(base + path, {
       method,
-      headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      headers: { Authorization: `Bearer ${as}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    const json = (await res.json().catch(() => null)) as { data?: unknown; meta?: { revision?: number }; error?: { code?: string } } | null;
+    const json = (await res.json().catch(() => null)) as { data?: unknown; meta?: { revision?: number }; error?: { code?: string }; invitation_code?: string } | null;
     return { status: res.status, json };
   };
 
@@ -190,6 +215,7 @@ export async function seedDemo(opts: { dbPath: string; tenant: string; org: stri
       if (patched.status !== 200) throw new Error(`Setting the plan baseline failed with HTTP ${patched.status} (${patched.json?.error?.code ?? 'no error code'}).`);
       report.plan_baseline = 'updated';
     }
+    if (opts.withSupplier) report.supplier = await seedSupplierWorkspace(call, supplierToken);
     return report;
   } finally {
     await new Promise<void>((done) => server.close(() => done()));
@@ -197,18 +223,55 @@ export async function seedDemo(opts: { dbPath: string; tenant: string; org: stri
   }
 }
 
+type Call = (method: string, path: string, body?: unknown, as?: string) => Promise<{ status: number; json: { data?: unknown; error?: { code?: string }; invitation_code?: string } | null }>;
+
+async function seedSupplierWorkspace(call: Call, supplierToken: string): Promise<NonNullable<SeedReport['supplier']>> {
+  const out: NonNullable<SeedReport['supplier']> = { tenant_id: SUPPLIER_WORKSPACE.tenant, org_id: SUPPLIER_WORKSPACE.org, created: [], existing: [], relationship: 'existing', evidence_request: 'existing' };
+  const fail = (what: string, r: { status: number; json: { error?: { code?: string } } | null }) => new Error(`${what} failed with HTTP ${r.status} (${r.json?.error?.code ?? 'no error code'}).`);
+  const profile = await call('PATCH', '/api/v1/organization', { display_name: 'Helix Core Banking (fictional) - supplier workspace', sector: 'Banking software' }, supplierToken);
+  if (profile.status !== 200 && profile.status !== 409) throw fail('Supplier profile', profile);
+  for (const step of SUPPLIER_STEPS) {
+    const r = await call('POST', step.path, step.body, supplierToken);
+    if (r.status === 201) out.created.push(String(step.body.id));
+    else if (r.status === 409) out.existing.push(String(step.body.id));
+    else throw fail(`Seeding supplier ${String(step.body.id)}`, r);
+  }
+  const invitations = await call('GET', '/api/v1/trust/invitations');
+  const list = (invitations.json?.data ?? []) as { id: string; supplier_id: string; status: string }[];
+  let invitation = list.find((i) => i.supplier_id === 'sup-helix' && i.status === 'accepted');
+  if (!invitation) {
+    const created = await call('POST', '/api/v1/trust/invitations', { supplier_id: 'sup-helix', expires_in_days: 14, note: 'Fictional demo: PQC migration evidence for the Helix core ledger' });
+    if (created.status !== 201 || !created.json?.invitation_code) throw fail('Creating the supplier invitation', created);
+    const accepted = await call('POST', '/api/v1/trust/invitations/accept', { code: created.json.invitation_code }, supplierToken);
+    if (accepted.status !== 200) throw fail('Accepting the supplier invitation', accepted);
+    invitation = accepted.json?.data as { id: string; supplier_id: string; status: string };
+    out.relationship = 'created';
+  }
+  const requests = ((await call('GET', '/api/v1/trust/evidence-requests')).json?.data ?? []) as { invitation_id: string }[];
+  if (!requests.some((r) => r.invitation_id === invitation!.id)) {
+    const r = await call('POST', '/api/v1/trust/evidence-requests', { invitation_id: invitation.id, requested_kinds: ['supplier_attestation', 'document'], purpose: 'migration_assessment', due: '2027-02-15', note: 'Fictional demo request' });
+    if (r.status !== 201) throw fail('Creating the evidence request', r);
+    out.evidence_request = 'created';
+  }
+  return out;
+}
+
 async function main() {
-  const { values } = parseArgs({ options: { db: { type: 'string' }, tenant: { type: 'string', default: 't-foray' }, org: { type: 'string', default: 'org-foray' } } });
+  const { values } = parseArgs({ options: { db: { type: 'string' }, tenant: { type: 'string', default: 't-foray' }, org: { type: 'string', default: 'org-foray' }, 'with-supplier': { type: 'boolean', default: false } } });
   if (!values.db) {
     console.error('Required: --db <path>. Use a development database, e.g. --db data/dev-demo.db (never a production database).');
     process.exit(1);
   }
-  const report = await seedDemo({ dbPath: resolve(values.db), tenant: values.tenant, org: values.org });
+  const report = await seedDemo({ dbPath: resolve(values.db), tenant: values.tenant, org: values.org, withSupplier: values['with-supplier'] });
   console.log(`Seeded FICTIONAL demo organization into ${resolve(values.db)}`);
   console.log(`  scope: tenant ${report.tenant_id} / org ${report.org_id}`);
   console.log(`  created ${report.created.length}, already present ${report.existing.length} (left unchanged)`);
   console.log(`  organization constraints ${report.organization} (revision ${report.revision}): INR 30,00,000 budget, deadline ${SEED_ORGANIZATION.migration_deadline} (${SCENARIO_WEEKS} weeks from ${SCENARIO_START})`);
   console.log(`  migration plan ${DEMO_PLAN_ID} (fictional estimates): baseline ${report.plan_baseline}`);
+  if (report.supplier) {
+    console.log(`  supplier workspace (fictional Helix): tenant ${report.supplier.tenant_id} / org ${report.supplier.org_id}; created ${report.supplier.created.length}, already present ${report.supplier.existing.length}`);
+    console.log(`  trust relationship ${report.supplier.relationship}; evidence request ${report.supplier.evidence_request} (approval is left to the supplier)`);
+  }
   console.log(`  To browse it, create a key for this scope with npm run auth:create-key (tenant ${report.tenant_id}, org ${report.org_id}).`);
 }
 

@@ -9,7 +9,8 @@ import type { SqliteOrganizationRepository } from '../repositories/sqliteOrganiz
 import { can } from './accessControl.js';
 import type { CbomIngestionService } from './cbomIngestion.js';
 
-const notImplemented = (planned_phase: string) => ({ status: 'not_available', reason: 'not_implemented', planned_phase }) as const;
+/** Kept for future analytics that are not built yet (none as of Phase 03). */
+export const notImplemented = (planned_phase: string) => ({ status: 'not_available', reason: 'not_implemented', planned_phase }) as const;
 const available = (endpoint: string) => ({ status: 'available', endpoint }) as const;
 
 /**
@@ -25,7 +26,8 @@ export const SNAPSHOT_ANALYTICS: SnapshotAnalytics = {
   critical_path: available('/migration/plans/{plan_id}/schedule'),
   impact_simulation: available('/migration/plans/{plan_id}/simulate'),
   migration_optimization: available('/migration/plans/{plan_id}/optimize'),
-  continuous_reassessment: notImplemented('03'),
+  // Phase 03: event-driven, in-process reassessment runs (not continuous external monitoring).
+  continuous_reassessment: available('/reassessment/runs'),
 };
 /** @deprecated Phase 01 name, kept for compatibility. */
 export const UNAVAILABLE_ANALYTICS = SNAPSHOT_ANALYTICS;
