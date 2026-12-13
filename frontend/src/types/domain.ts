@@ -309,5 +309,7 @@ export interface LiveSnapshotMeta {
   collections: Record<LiveCollectionName, LiveCollectionInfo | null>;
   maxItemsPerCollection: number;
   unavailableAnalytics: UnavailableAnalytic[];
+  /** Phase 02: analytics computed on demand by a backend endpoint. */
+  availableAnalytics: { key: string; label: string; endpoint: string }[];
   cbomIngestions: LiveCbomIngestion[];
 }

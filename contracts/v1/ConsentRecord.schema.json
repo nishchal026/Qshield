@@ -1,6 +1,6 @@
 {
   "$id": "urn:qshield:contracts:v1:ConsentRecord",
-  "title": "Qshield ConsentRecord v1.3.0",
+  "title": "Qshield ConsentRecord v1.4.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {

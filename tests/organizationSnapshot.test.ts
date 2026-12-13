@@ -63,11 +63,13 @@ describe('GET /api/v1/organization/snapshot', () => {
     }
   });
 
-  it('marks every unbuilt analytic as not available (never zero risk or ready)', async () => {
+  it('lists Phase 02 analytics as available on demand and the rest as not available (never zero risk or ready)', async () => {
     await populate(c);
     const s = await snapshotOf(c);
     expect(Object.keys(s.analytics).sort()).toEqual([...ANALYTICS].sort());
-    for (const a of Object.values(s.analytics)) expect(a).toMatchObject({ status: 'not_available', reason: 'not_implemented' });
+    // Phase 02: computed on demand by their endpoints; the snapshot itself still carries no computed values.
+    for (const k of ANALYTICS.filter((a) => a !== 'continuous_reassessment')) expect((s.analytics as Record<string, unknown>)[k]).toMatchObject({ status: 'available', endpoint: expect.stringMatching(/^\/(intelligence|migration)\//) });
+    expect(s.analytics.continuous_reassessment).toEqual({ status: 'not_available', reason: 'not_implemented', planned_phase: '03' });
     const text = JSON.stringify(s);
     for (const fabricated of ['readiness_score', 'risk_score', 'projected_cost', 'projected_completion', 'feasible']) expect(text).not.toContain(fabricated);
   });

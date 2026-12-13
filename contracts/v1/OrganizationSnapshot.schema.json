@@ -1,6 +1,6 @@
 {
   "$id": "urn:qshield:contracts:v1:OrganizationSnapshot",
-  "title": "Qshield OrganizationSnapshot v1.3.0",
+  "title": "Qshield OrganizationSnapshot v1.4.0",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
@@ -1234,188 +1234,372 @@
       "type": "object",
       "properties": {
         "supplier_readiness": {
-          "type": "object",
-          "properties": {
-            "status": {
-              "type": "string",
-              "const": "not_available"
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "available"
+                },
+                "endpoint": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^\\/[a-z0-9/{}_-]+$"
+                }
+              },
+              "required": [
+                "status",
+                "endpoint"
+              ],
+              "additionalProperties": false
             },
-            "reason": {
-              "type": "string",
-              "const": "not_implemented"
-            },
-            "planned_phase": {
-              "type": "string",
-              "pattern": "^\\d{2}$"
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "not_available"
+                },
+                "reason": {
+                  "type": "string",
+                  "const": "not_implemented"
+                },
+                "planned_phase": {
+                  "type": "string",
+                  "pattern": "^\\d{2}$"
+                }
+              },
+              "required": [
+                "status",
+                "reason",
+                "planned_phase"
+              ],
+              "additionalProperties": false
             }
-          },
-          "required": [
-            "status",
-            "reason",
-            "planned_phase"
-          ],
-          "additionalProperties": false
+          ]
         },
         "risk_propagation": {
-          "type": "object",
-          "properties": {
-            "status": {
-              "type": "string",
-              "const": "not_available"
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "available"
+                },
+                "endpoint": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^\\/[a-z0-9/{}_-]+$"
+                }
+              },
+              "required": [
+                "status",
+                "endpoint"
+              ],
+              "additionalProperties": false
             },
-            "reason": {
-              "type": "string",
-              "const": "not_implemented"
-            },
-            "planned_phase": {
-              "type": "string",
-              "pattern": "^\\d{2}$"
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "not_available"
+                },
+                "reason": {
+                  "type": "string",
+                  "const": "not_implemented"
+                },
+                "planned_phase": {
+                  "type": "string",
+                  "pattern": "^\\d{2}$"
+                }
+              },
+              "required": [
+                "status",
+                "reason",
+                "planned_phase"
+              ],
+              "additionalProperties": false
             }
-          },
-          "required": [
-            "status",
-            "reason",
-            "planned_phase"
-          ],
-          "additionalProperties": false
+          ]
         },
         "blast_radius": {
-          "type": "object",
-          "properties": {
-            "status": {
-              "type": "string",
-              "const": "not_available"
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "available"
+                },
+                "endpoint": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^\\/[a-z0-9/{}_-]+$"
+                }
+              },
+              "required": [
+                "status",
+                "endpoint"
+              ],
+              "additionalProperties": false
             },
-            "reason": {
-              "type": "string",
-              "const": "not_implemented"
-            },
-            "planned_phase": {
-              "type": "string",
-              "pattern": "^\\d{2}$"
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "not_available"
+                },
+                "reason": {
+                  "type": "string",
+                  "const": "not_implemented"
+                },
+                "planned_phase": {
+                  "type": "string",
+                  "pattern": "^\\d{2}$"
+                }
+              },
+              "required": [
+                "status",
+                "reason",
+                "planned_phase"
+              ],
+              "additionalProperties": false
             }
-          },
-          "required": [
-            "status",
-            "reason",
-            "planned_phase"
-          ],
-          "additionalProperties": false
+          ]
         },
         "migration_blockers": {
-          "type": "object",
-          "properties": {
-            "status": {
-              "type": "string",
-              "const": "not_available"
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "available"
+                },
+                "endpoint": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^\\/[a-z0-9/{}_-]+$"
+                }
+              },
+              "required": [
+                "status",
+                "endpoint"
+              ],
+              "additionalProperties": false
             },
-            "reason": {
-              "type": "string",
-              "const": "not_implemented"
-            },
-            "planned_phase": {
-              "type": "string",
-              "pattern": "^\\d{2}$"
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "not_available"
+                },
+                "reason": {
+                  "type": "string",
+                  "const": "not_implemented"
+                },
+                "planned_phase": {
+                  "type": "string",
+                  "pattern": "^\\d{2}$"
+                }
+              },
+              "required": [
+                "status",
+                "reason",
+                "planned_phase"
+              ],
+              "additionalProperties": false
             }
-          },
-          "required": [
-            "status",
-            "reason",
-            "planned_phase"
-          ],
-          "additionalProperties": false
+          ]
         },
         "critical_path": {
-          "type": "object",
-          "properties": {
-            "status": {
-              "type": "string",
-              "const": "not_available"
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "available"
+                },
+                "endpoint": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^\\/[a-z0-9/{}_-]+$"
+                }
+              },
+              "required": [
+                "status",
+                "endpoint"
+              ],
+              "additionalProperties": false
             },
-            "reason": {
-              "type": "string",
-              "const": "not_implemented"
-            },
-            "planned_phase": {
-              "type": "string",
-              "pattern": "^\\d{2}$"
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "not_available"
+                },
+                "reason": {
+                  "type": "string",
+                  "const": "not_implemented"
+                },
+                "planned_phase": {
+                  "type": "string",
+                  "pattern": "^\\d{2}$"
+                }
+              },
+              "required": [
+                "status",
+                "reason",
+                "planned_phase"
+              ],
+              "additionalProperties": false
             }
-          },
-          "required": [
-            "status",
-            "reason",
-            "planned_phase"
-          ],
-          "additionalProperties": false
+          ]
         },
         "impact_simulation": {
-          "type": "object",
-          "properties": {
-            "status": {
-              "type": "string",
-              "const": "not_available"
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "available"
+                },
+                "endpoint": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^\\/[a-z0-9/{}_-]+$"
+                }
+              },
+              "required": [
+                "status",
+                "endpoint"
+              ],
+              "additionalProperties": false
             },
-            "reason": {
-              "type": "string",
-              "const": "not_implemented"
-            },
-            "planned_phase": {
-              "type": "string",
-              "pattern": "^\\d{2}$"
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "not_available"
+                },
+                "reason": {
+                  "type": "string",
+                  "const": "not_implemented"
+                },
+                "planned_phase": {
+                  "type": "string",
+                  "pattern": "^\\d{2}$"
+                }
+              },
+              "required": [
+                "status",
+                "reason",
+                "planned_phase"
+              ],
+              "additionalProperties": false
             }
-          },
-          "required": [
-            "status",
-            "reason",
-            "planned_phase"
-          ],
-          "additionalProperties": false
+          ]
         },
         "migration_optimization": {
-          "type": "object",
-          "properties": {
-            "status": {
-              "type": "string",
-              "const": "not_available"
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "available"
+                },
+                "endpoint": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^\\/[a-z0-9/{}_-]+$"
+                }
+              },
+              "required": [
+                "status",
+                "endpoint"
+              ],
+              "additionalProperties": false
             },
-            "reason": {
-              "type": "string",
-              "const": "not_implemented"
-            },
-            "planned_phase": {
-              "type": "string",
-              "pattern": "^\\d{2}$"
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "not_available"
+                },
+                "reason": {
+                  "type": "string",
+                  "const": "not_implemented"
+                },
+                "planned_phase": {
+                  "type": "string",
+                  "pattern": "^\\d{2}$"
+                }
+              },
+              "required": [
+                "status",
+                "reason",
+                "planned_phase"
+              ],
+              "additionalProperties": false
             }
-          },
-          "required": [
-            "status",
-            "reason",
-            "planned_phase"
-          ],
-          "additionalProperties": false
+          ]
         },
         "continuous_reassessment": {
-          "type": "object",
-          "properties": {
-            "status": {
-              "type": "string",
-              "const": "not_available"
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "available"
+                },
+                "endpoint": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^\\/[a-z0-9/{}_-]+$"
+                }
+              },
+              "required": [
+                "status",
+                "endpoint"
+              ],
+              "additionalProperties": false
             },
-            "reason": {
-              "type": "string",
-              "const": "not_implemented"
-            },
-            "planned_phase": {
-              "type": "string",
-              "pattern": "^\\d{2}$"
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "const": "not_available"
+                },
+                "reason": {
+                  "type": "string",
+                  "const": "not_implemented"
+                },
+                "planned_phase": {
+                  "type": "string",
+                  "pattern": "^\\d{2}$"
+                }
+              },
+              "required": [
+                "status",
+                "reason",
+                "planned_phase"
+              ],
+              "additionalProperties": false
             }
-          },
-          "required": [
-            "status",
-            "reason",
-            "planned_phase"
-          ],
-          "additionalProperties": false
+          ]
         }
       },
       "required": [

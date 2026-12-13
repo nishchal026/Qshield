@@ -99,15 +99,24 @@ export const UnavailableAnalyticSchema = z.strictObject({
   planned_phase: z.string().regex(/^\d{2}$/),
 });
 
+/** Contract 1.4 (additive): an analytic computed by a backend engine, with the endpoint that serves it. */
+export const AvailableAnalyticSchema = z.strictObject({
+  status: z.literal('available'),
+  /** API path relative to /api/v1 (may contain a `{plan_id}` / `{id}` placeholder). */
+  endpoint: z.string().max(120).regex(/^\/[a-z0-9/{}_-]+$/),
+});
+
+const Analytic = z.union([AvailableAnalyticSchema, UnavailableAnalyticSchema]);
+
 export const SnapshotAnalyticsSchema = z.strictObject({
-  supplier_readiness: UnavailableAnalyticSchema,
-  risk_propagation: UnavailableAnalyticSchema,
-  blast_radius: UnavailableAnalyticSchema,
-  migration_blockers: UnavailableAnalyticSchema,
-  critical_path: UnavailableAnalyticSchema,
-  impact_simulation: UnavailableAnalyticSchema,
-  migration_optimization: UnavailableAnalyticSchema,
-  continuous_reassessment: UnavailableAnalyticSchema,
+  supplier_readiness: Analytic,
+  risk_propagation: Analytic,
+  blast_radius: Analytic,
+  migration_blockers: Analytic,
+  critical_path: Analytic,
+  impact_simulation: Analytic,
+  migration_optimization: Analytic,
+  continuous_reassessment: Analytic,
 });
 
 export const EvidenceViewSchema = z.strictObject({

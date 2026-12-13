@@ -884,3 +884,23 @@ button { cursor: pointer; }
 .live-note { margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--border, #2a2f37); border-radius: 8px; color: var(--text-muted); font-size: 10.5px; line-height: 1.5; }
 .live-analytics-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .live-analytics-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11px; color: var(--text-secondary); }
+
+/* Phase 02 live analytics */
+.live-card-header { margin-bottom: 10px; }
+.live-inline-field { max-width: 360px; margin: 0 0 12px; }
+.live-inline-error { display: flex; align-items: center; gap: 8px; margin: 10px 0; padding: 8px 10px; border: 1px solid rgba(216,74,74,.35); border-radius: 6px; color: var(--text-secondary); font-size: 11px; }
+.live-explanation { margin: 10px 0 0; padding-left: 18px; color: var(--text-secondary); font-size: 11px; line-height: 1.55; }
+.live-explanation li + li { margin-top: 3px; }
+.live-metric-row { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin: 10px 0 14px; }
+.live-metric-row > div { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; }
+.live-metric-row span { color: var(--text-muted); font-size: 10px; }
+.live-metric-row strong { font-size: 15px; }
+.live-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; align-items: end; }
+.live-overrides { margin-top: 16px; }
+.live-outcome-stack { display: grid; gap: 12px; align-content: start; }
+.live-outcome .metric-label { justify-content: space-between; }
+.live-blocker { margin-bottom: 12px; padding: 16px; }
+.live-detail-row td { background: rgba(255,255,255,.02); }
+.live-gantt { position: relative; min-width: 180px; height: 10px; border-radius: 3px; background: rgba(255,255,255,.04); }
+.live-gantt-bar { display: block; height: 10px; border-radius: 3px; background: #5b6472; }
+.live-gantt-bar--critical { background: #d84a4a; }

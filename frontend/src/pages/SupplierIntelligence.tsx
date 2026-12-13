@@ -6,6 +6,7 @@ import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { useOrganization } from "../context/OrganizationContext";
 import { LiveLoadError } from "../components/LiveState";
+import { LiveSupplierReadiness } from "../components/live/LiveSupplierReadiness";
 import type { EvidenceStatus, Readiness, Supplier } from "../types/domain";
 
 const readinessTone = (value: Readiness) => value === "ready" ? "success" : value === "blocked" ? "danger" : value === "partial" ? "warning" : "neutral";
@@ -99,10 +100,11 @@ export function SupplierIntelligence() {
     <div className="page">
       <PageHeader
         title="Supplier Intelligence"
-        description={live ? "Registered suppliers from the live backend. Readiness is not assessed yet." : "Supplier readiness, evidence confidence and Passport status"}
+        description={live ? "Registered suppliers and their quantum readiness, calculated by the backend from live data" : "Supplier readiness, evidence confidence and Passport status"}
         actions={<><Badge tone={mode === "mock" ? "warning" : "success"}>{mode === "mock" ? "Fictional Suppliers" : "Live registry"}</Badge><Button onClick={() => { setSaveError(""); setAddOpen(true); }}><UserPlus size={15} />Add supplier</Button></>}
       />
-      {live && <p className="live-note">Live data. Supplier readiness and supplier-level evidence confidence are not computed yet (planned roadmap phase 03), so they show as unknown. Unknown is not the same as ready.{snapshot.live?.collections.suppliers?.truncated ? ` Showing the first ${snapshot.live.maxItemsPerCollection} suppliers.` : ""}</p>}
+      {live && <p className="live-note">Live data. Readiness, risk, evidence confidence and coverage below are calculated by the backend engine; the registry table further down shows the stored records. Unknown is not the same as ready.{snapshot.live?.collections.suppliers?.truncated ? ` Showing the first ${snapshot.live.maxItemsPerCollection} suppliers.` : ""}</p>}
+      {live && <LiveSupplierReadiness refreshKey={snapshot.live?.generatedAt ?? ""} />}
       <Card className="table-card">
         <div className="table-toolbar">
           <label className="table-search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search suppliers..." /></label>

@@ -15,7 +15,7 @@ import type {
 } from "../types/domain.js";
 import {
   CURRENCIES, type OrganizationPatchBody, type SupplierCreateBody, type SupplierPatchBody, type WireCollectionName,
-  type WireEdge, type WireNodeKind, type WireOrganization, type WireSnapshot, type WireSupplier,
+  type WireEdge, type WireNodeKind, type WireOrganization, type WireSnapshot, type WireSupplier, type WireUnavailableAnalytic,
 } from "./liveContracts.js";
 
 /* ---------- money (integer minor units) ---------- */
@@ -248,8 +248,12 @@ export function mapLiveSnapshot(wire: WireSnapshot): OrganizationSnapshot {
     collections,
     maxItemsPerCollection: wire.limits.max_items_per_collection,
     unavailableAnalytics: Object.entries(wire.analytics)
+      .filter((entry): entry is [string, WireUnavailableAnalytic] => entry[1].status === "not_available")
       .map(([key, a]) => ({ key, label: ANALYTIC_LABELS[key] ?? key.replace(/_/g, " "), plannedPhase: a.planned_phase }))
       .sort((a, b) => a.plannedPhase.localeCompare(b.plannedPhase) || a.key.localeCompare(b.key)),
+    availableAnalytics: Object.entries(wire.analytics)
+      .flatMap(([key, a]) => a.status === "available" ? [{ key, label: ANALYTIC_LABELS[key] ?? key.replace(/_/g, " "), endpoint: a.endpoint }] : [])
+      .sort((a, b) => a.key.localeCompare(b.key)),
     cbomIngestions: wire.assessments.cbom_ingestions.map((i) => ({
       ingestionId: i.ingestion_id, supplierId: i.supplier_id, receivedAt: i.received_at, rulesetVersion: i.ruleset_version,
       assessed: i.summary.assessed, insufficientData: i.summary.insufficient_data, notAssessed: i.summary.not_assessed,

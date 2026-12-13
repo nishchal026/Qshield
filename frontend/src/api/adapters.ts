@@ -22,7 +22,7 @@ export const mockAdapter: QshieldApiAdapter = {
   mode: "mock",
   async getHealth() {
     await Promise.resolve();
-    return { data: { status: "ok" as const, service: "qshield-demo", contract_version: "1.0.0" }, mode: "mock" as const, stale: false, receivedAt: receivedAt() };
+    return { data: { status: "ok" as const, service: "qshield-demo", contract_version: "1.4.0" }, mode: "mock" as const, stale: false, receivedAt: receivedAt() };
   },
   async getOrganizationSnapshot() {
     await Promise.resolve();

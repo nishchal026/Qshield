@@ -12,7 +12,9 @@ Four pillars: (1) supply-chain quantum readiness, (2) migration deadline feasibi
 (4) privacy preservation. Flagship capabilities: **Impact Simulation** and **migration optimization**.
 
 Current state and plan: `docs/IMPLEMENTATION_STATUS.md`, `docs/BASELINE_VALIDATION.md`, `docs/MASTER_ROADMAP.md`.
-Work proceeds phase by phase; do not start a phase until the user asks for it.
+Phases: 00 baseline ✅, 01 live organization ✅, 02 Quantum Intelligence and Migration Engine ✅ (`docs/PHASE_02_REPORT.md`),
+03 Trust, Automation and Final Product Completion (planned). Work proceeds phase by phase; do not start a phase until
+the user asks for it.
 
 ## Team ownership (preserve teammates' work)
 
@@ -42,16 +44,19 @@ services rather than creating parallel ones.
 ```
 src/contracts/     Zod schemas = single source of truth for API/domain/event types (CONTRACT_VERSION in common.ts)
 contracts/v1/      Generated JSON Schemas (npm run contracts:generate; a test fails if stale)
-src/routes/        health, assess (unauthenticated), v1/{graph,evidence,cbom} (authenticated)
+src/routes/        health, assess (unauthenticated), v1/{graph,evidence,cbom,organization,intelligence,migration} (authenticated)
 src/rules/         crypto assessment engine (catalog + engine) and RecordAssessor adapter
-src/services/      boundaries (interfaces), eventBus, accessControl, assessmentService, cbomIngestion
-src/repositories/  SqliteGraphRepository, SqliteEvidenceLifecycle (tenant-scoped)
+src/services/      boundaries (interfaces), eventBus, accessControl, assessmentService, cbomIngestion, organizationSnapshot,
+                   intelligence/ (context, supplierReadiness, riskPropagation, migrationBlockers),
+                   migration/ (criticalPath, planEvaluation, migrationEngine)
+src/repositories/  SqliteGraphRepository, SqliteEvidenceLifecycle, SqliteOrganizationRepository, SqliteMigrationRepository (tenant-scoped)
 src/db/            openDatabase + ordered migrations
 src/auth/, src/middleware/   local-dev API keys, auth, privacyGuard, logger, errors, jsonOnly
 scripts/           create-api-key.ts, generate-json-schemas.ts
 fixtures/          request fixtures, v1/contracts.json (one valid example per schema), cbom/ demo CBOM (fictional)
 tests/             Vitest suites
-frontend/src/      pages/, components/, api/ (adapters, liveClient), cbom/, data/forayDataset.ts (fictional), simulation/
+frontend/src/      pages/, components/ (live/ = Phase 02 live analytics pages), api/ (adapters, liveClient, liveMapping,
+                   liveIntelligence, liveAnalyticsApi), cbom/, data/forayDataset.ts (fictional), simulation/ (demo only)
 docs/              API_V1, ARCHITECTURE, ASSESSMENT_ENGINE, CBOM_INGESTION, TEAM_CONTRACTS, status/roadmap docs
 prompts/           historical prompts (reference only)
 ```
@@ -70,8 +75,8 @@ npm run dev              # tsx watch src/server.ts
 npm start                # node dist/server.js
 npm run contracts:generate
 npm run auth:create-key -- --tenant t-demo --org org-demo --principal dev-1 \
-  --permissions graph:read,graph:write,evidence:read,evidence:write[,org:admin] [--file path] [--expires-days N]
-npm run seed:demo -- --db <dev db path>   # fictional Foray National Bank via the API; ephemeral key, never printed
+  --permissions graph:read,graph:write,evidence:read,evidence:write[,org:admin,plan:read,plan:write,simulation:run] [--file path] [--expires-days N]
+npm run seed:demo -- --db <dev db path>   # fictional Foray National Bank + plan-foray-pqc via the API; ephemeral key, never printed
 
 # frontend (frontend/)
 npm ci
@@ -122,7 +127,9 @@ disabled the dev auth proxy before Phase 00.
   breaking change needing team agreement.
 - **Tenant isolation**: every SQL statement binds `tenant_id` + `org_id` from the `AccessContext`; cross-scope IDs must
   be indistinguishable from missing ones (404/422). Every new table is keyed `(tenant_id, org_id, id)`.
-- Permissions in use: `graph:read|write`, `evidence:read|write`, `org:admin` (only `PATCH /organization`). Snapshot
+- Permissions in use: `graph:read|write`, `evidence:read|write`, `org:admin` (only `PATCH /organization`),
+  `plan:read|write` (migration planning), `simulation:run` (simulate/optimize, together with `plan:read`,
+  `graph:read`, `evidence:read`). Intelligence endpoints need `graph:read` + `evidence:read`. Snapshot
   evidence/CBOM sections require `evidence:read` and are reported `not_permitted` otherwise.
 - New endpoints: add the path to `PROTECTED_V1_PATHS` if it is under a new prefix, add permission checks, and add
   401/403/cross-tenant tests.
@@ -144,6 +151,9 @@ disabled the dev auth proxy before Phase 00.
 - Parameterized SQL only. Keep routes thin; logic in services/repositories.
 - Deterministic, explainable rules; no hidden numeric scores. Bump `ASSESSMENT_RULESET.version` on any rule change
   that can alter a classification, priority or explanation.
+- Bump `INTELLIGENCE_METHODOLOGY_VERSION` (`src/contracts/intelligence.ts`) when readiness/risk/blocker rules change
+  and keep `docs/QUANTUM_INTELLIGENCE_ENGINE.md` / `docs/MIGRATION_ENGINE.md` in step. Simulation and optimization must
+  never write; demo flagship outcomes are computed from the seed, never hardcoded.
 - Do not introduce new dependencies unless clearly necessary; never upgrade dependencies or regenerate lockfiles
   as a side effect.
 - Match the surrounding code style; keep the existing frontend design, navigation and components.
@@ -153,8 +163,9 @@ disabled the dev auth proxy before Phase 00.
 - Never fabricate readiness scores, verification results, signatures or test results.
 - **Mock vs live must stay distinguishable**: mock data is labelled fictional/demo and carries `mode: "mock"`; live
   results carry `mode: "real"`. Live data reaches pages only through `frontend/src/api/liveMapping.ts`
-  (`snapshot.source === "live"`); live failures never fall back to demo data; analytics without a backend engine are
-  shown "not available" (route `LiveGate`), never computed in the browser. Never present the demo dataset or `simulation/impactEngine.ts` output as a real
+  (`snapshot.source === "live"`); live failures never fall back to demo data; analytics come only from backend engines
+  (Phase 02 pages via `LiveSwitch` + `api/liveAnalyticsApi.ts`, guarded by `api/liveIntelligence.ts`); features without
+  an engine are shown "not available" (route `LiveGate`), never computed in the browser. Never present the demo dataset or `simulation/impactEngine.ts` output as a real
   calculation.
 - Unknown, missing or stale evidence is **uncertainty**, never evidence of safety. Absent `evidence_assurance` is
   unknown, never `capability`. Stored evidence states are never promoted; `verified` requires an independent principal.

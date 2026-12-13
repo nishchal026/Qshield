@@ -50,8 +50,10 @@ describe('live snapshot mapping (real API responses)', () => {
     expect(live.projectedCompletion).toBeNull();
     expect(live.projectedCostUsd).toBeNull();
     expect(live.live).toMatchObject({ organizationProvisioned: false, revision: null, evidenceAccess: 'granted' });
-    expect(live.live!.unavailableAnalytics.map((a) => a.key)).toHaveLength(8);
-    expect(live.live!.unavailableAnalytics.every((a) => /^\d{2}$/.test(a.plannedPhase))).toBe(true);
+    // Phase 02: seven analytics are computed on demand by backend endpoints; continuous reassessment is not built.
+    expect(live.live!.unavailableAnalytics).toEqual([{ key: 'continuous_reassessment', label: expect.any(String), plannedPhase: '03' }]);
+    expect(live.live!.availableAnalytics.map((a) => a.key)).toEqual(['blast_radius', 'critical_path', 'impact_simulation', 'migration_blockers', 'migration_optimization', 'risk_propagation', 'supplier_readiness']);
+    expect(live.live!.availableAnalytics.every((a) => /^\/(intelligence|migration)\//.test(a.endpoint))).toBe(true);
     expect(live.discoveryFindings).toBeUndefined();
   });
 

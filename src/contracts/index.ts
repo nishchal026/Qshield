@@ -6,4 +6,6 @@ export * from './domain.js';
 export * from './events.js';
 export * from './canonical.js';
 export * from './organization.js';
+export * from './migration.js';
+export * from './intelligence.js';
 export * from './registry.js';

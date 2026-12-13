@@ -134,7 +134,7 @@ export function OrganizationOnboarding() {
             {!live && <label className="field"><span>Organization domain</span><input value={form.domain} onChange={(event) => updateForm({ domain: event.target.value })} placeholder="example.com" required /></label>}
             <label className="field"><span>{live ? "Sector" : "Industry"}</span><select value={form.industry} onChange={(event) => updateForm({ industry: event.target.value })}>{live && <option value="">Not specified</option>}{industries.map((item) => <option key={item}>{item}</option>)}</select></label>
             {!live && <label className="check-field"><input type="checkbox" checked={form.authorized} onChange={(event) => updateForm({ authorized: event.target.checked })} /><span><strong>Authorized assessment</strong><small>I confirm that discovery and evidence collection are authorized for this domain.</small></span></label>}
-            {live && <p className="scope-note">Domain, discovery authorization and assessment mode are not stored by the backend yet; consent records are planned for roadmap phase 02.</p>}
+            {live && <p className="scope-note">Domain, discovery authorization and assessment mode are not stored by the backend yet; consent records are planned for roadmap phase 03.</p>}
           </Card>
 
           <Card className="onboarding-card">

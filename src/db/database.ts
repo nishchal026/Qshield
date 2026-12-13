@@ -99,6 +99,30 @@ CREATE TRIGGER organizations_budget_pair_update BEFORE UPDATE ON organizations
   BEGIN SELECT RAISE(ABORT, 'migration budget amount and currency must be set together'); END;
 `,
   },
+  {
+    // Phase 02 (additive): migration planning model. Plans own tasks and alternatives (composite FKs within scope);
+    // supplier commitments reference suppliers in scope. Contract documents live in `doc`; lookup columns mirror
+    // them. Costs are integer minor units inside `doc` (validated by the contract). No existing table is altered.
+    // Manual rollback: DROP TABLE supplier_commitments; DROP TABLE migration_alternatives; DROP TABLE migration_tasks;
+    //   DROP TABLE migration_plans; DELETE FROM schema_migrations WHERE version = 4.
+    version: 4,
+    sql: `
+CREATE TABLE migration_plans (${SCOPE}, revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1), ${DOC},
+  PRIMARY KEY (tenant_id, org_id, id));
+CREATE TABLE migration_tasks (${SCOPE}, plan_id TEXT NOT NULL, ${DOC},
+  PRIMARY KEY (tenant_id, org_id, id),
+  FOREIGN KEY (tenant_id, org_id, plan_id) REFERENCES migration_plans (tenant_id, org_id, id));
+CREATE INDEX ix_migration_tasks_plan ON migration_tasks (tenant_id, org_id, plan_id, id);
+CREATE TABLE migration_alternatives (${SCOPE}, plan_id TEXT NOT NULL, decision_id TEXT NOT NULL, ${DOC},
+  PRIMARY KEY (tenant_id, org_id, id),
+  FOREIGN KEY (tenant_id, org_id, plan_id) REFERENCES migration_plans (tenant_id, org_id, id));
+CREATE INDEX ix_migration_alternatives_plan ON migration_alternatives (tenant_id, org_id, plan_id, decision_id, id);
+CREATE TABLE supplier_commitments (${SCOPE}, supplier_id TEXT NOT NULL, ${DOC},
+  PRIMARY KEY (tenant_id, org_id, id),
+  FOREIGN KEY (tenant_id, org_id, supplier_id) REFERENCES suppliers (tenant_id, org_id, id));
+CREATE INDEX ix_supplier_commitments_supplier ON supplier_commitments (tenant_id, org_id, supplier_id, id);
+`,
+  },
 ];
 
 /** Highest schema version this build knows. */

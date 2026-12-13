@@ -35,6 +35,15 @@ export function LiveGate({ title, feature, phase, children }: { title: string; f
 }
 
 /**
+ * Route wrapper for pages with a Phase 02 backend engine: live mode renders the live page (backend calculations
+ * only), demo mode renders the original illustrative page unchanged.
+ */
+export function LiveSwitch({ live, children }: { live: ReactNode; children: ReactNode }) {
+  const { mode } = useOrganization();
+  return mode === "real" ? <>{live}</> : <>{children}</>;
+}
+
+/**
  * Load-failure state for live pages. On 401 without the dev auth proxy it offers key entry: the key is held in
  * memory for this tab only (never stored), then the snapshot is re-read. Messages are fixed texts, never echoed data.
  */

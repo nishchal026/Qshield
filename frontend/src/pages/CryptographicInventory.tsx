@@ -6,6 +6,7 @@ import { Card } from "../components/ui/Card";
 import { PageHeader } from "../components/ui/PageHeader";
 import { useOrganization } from "../context/OrganizationContext";
 import { LiveLoadError } from "../components/LiveState";
+import { LiveInventoryAssessment } from "../components/live/LiveInventoryAssessment";
 import type { CryptographicAsset, EvidenceStatus } from "../types/domain";
 
 const toneForStatus = (status: EvidenceStatus) => status === "verified" || status === "confirmed" ? "success" : status === "contradictory" ? "danger" : status === "unknown" ? "neutral" : "warning";
@@ -75,7 +76,8 @@ export function CryptographicInventory() {
   return (
     <div className="page">
       <PageHeader title="Cryptographic Inventory" description="CBOM, local scanner and optional CryptoDrishti evidence" actions={<Badge tone={mode === "mock" ? "warning" : "success"}>{mode === "mock" ? "Mock Data" : "Live inventory"}</Badge>} />
-      {snapshot.source === "live" && <p className="live-note">Live registry of crypto assets, including supplier-declared assets from sanitized CBOM ingestions (declarations, not proof of deployment). Exposure analysis is not computed yet, so exposure shows as unknown; a recorded quantum-risk level appears in the asset details.{snapshot.live?.collections.cryptoAssets?.truncated ? ` Showing the first ${snapshot.live.maxItemsPerCollection} of ${snapshot.live.collections.cryptoAssets.total} assets.` : ""}</p>}
+      {snapshot.source === "live" && <p className="live-note">Live registry of crypto assets, including supplier-declared assets from sanitized CBOM ingestions (declarations, not proof of deployment). The backend assessment of every asset (classification, risk, provenance, evidence freshness) is shown first; the registry table shows stored records, where a recorded quantum-risk level is informational only.{snapshot.live?.collections.cryptoAssets?.truncated ? ` Showing the first ${snapshot.live.maxItemsPerCollection} of ${snapshot.live.collections.cryptoAssets.total} assets.` : ""}</p>}
+      {snapshot.source === "live" && <LiveInventoryAssessment refreshKey={snapshot.live?.generatedAt ?? ""} />}
       <div className="inventory-top">
         <Card className="import-card">
           <div className="card-header"><div><span className="eyebrow">CBOM preview</span><h2>Parse locally</h2></div><FileJson2 size={18} /></div>

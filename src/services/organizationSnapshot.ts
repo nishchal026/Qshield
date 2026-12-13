@@ -10,21 +10,25 @@ import { can } from './accessControl.js';
 import type { CbomIngestionService } from './cbomIngestion.js';
 
 const notImplemented = (planned_phase: string) => ({ status: 'not_available', reason: 'not_implemented', planned_phase }) as const;
+const available = (endpoint: string) => ({ status: 'available', endpoint }) as const;
 
 /**
- * Analytics Qshield does not compute yet. Reported explicitly so a client can never read a missing calculation as
- * zero risk, full readiness or a feasible plan. Phases refer to docs/MASTER_ROADMAP.md.
+ * Status of each analytic. Phase 02 engines are "available" with the endpoint that computes them (on demand, from
+ * persisted data); the rest are reported explicitly as not available so a client can never read a missing
+ * calculation as zero risk, full readiness or a feasible plan. Phases refer to docs/MASTER_ROADMAP.md.
  */
-export const UNAVAILABLE_ANALYTICS: SnapshotAnalytics = {
-  supplier_readiness: notImplemented('03'),
-  risk_propagation: notImplemented('04'),
-  blast_radius: notImplemented('04'),
-  migration_blockers: notImplemented('04'),
-  critical_path: notImplemented('05'),
-  impact_simulation: notImplemented('05'),
-  migration_optimization: notImplemented('05'),
-  continuous_reassessment: notImplemented('07'),
+export const SNAPSHOT_ANALYTICS: SnapshotAnalytics = {
+  supplier_readiness: available('/intelligence/supplier-readiness'),
+  risk_propagation: available('/intelligence/risk'),
+  blast_radius: available('/intelligence/blast-radius'),
+  migration_blockers: available('/intelligence/migration-blockers'),
+  critical_path: available('/migration/plans/{plan_id}/schedule'),
+  impact_simulation: available('/migration/plans/{plan_id}/simulate'),
+  migration_optimization: available('/migration/plans/{plan_id}/optimize'),
+  continuous_reassessment: notImplemented('03'),
 };
+/** @deprecated Phase 01 name, kept for compatibility. */
+export const UNAVAILABLE_ANALYTICS = SNAPSHOT_ANALYTICS;
 
 const info = <T>(p: Paged<T>, total: number) => ({ returned: p.data.length, total, truncated: p.page.next_offset !== null });
 
@@ -91,7 +95,7 @@ export class OrganizationSnapshotService {
         cbom_ingestions: ingestions ? info(ingestions, this.cbom.count(ctx)) : null,
       },
       limits: { max_items_per_collection: SNAPSHOT_LIMITS.per_collection },
-      analytics: UNAVAILABLE_ANALYTICS,
+      analytics: SNAPSHOT_ANALYTICS,
     };
   }
 }

@@ -21,6 +21,12 @@ import { evidenceRouter } from './routes/v1/evidence.js';
 import { graphRouter } from './routes/v1/graph.js';
 import { organizationRouter } from './routes/v1/organization.js';
 import { OrganizationSnapshotService } from './services/organizationSnapshot.js';
+import { intelligenceRouter } from './routes/v1/intelligence.js';
+import { migrationRouter } from './routes/v1/migration.js';
+import { SqliteMigrationRepository } from './repositories/sqliteMigrationRepository.js';
+import { RiskPropagationService } from './services/intelligence/riskPropagation.js';
+import { SupplierReadinessService } from './services/intelligence/supplierReadiness.js';
+import { MigrationEngineService } from './services/migration/migrationEngine.js';
 import type { EventBus } from './services/boundaries.js';
 import { InMemoryEventBus } from './services/eventBus.js';
 
@@ -37,7 +43,7 @@ export interface AppDeps {
 }
 
 /** Path prefixes of the authenticated v1 API. /health and /api/v1/assess are not included. */
-export const PROTECTED_V1_PATHS = ['/suppliers', '/product-versions', '/business-services', '/crypto-assets', '/graph', '/evidence', '/cbom-ingestions', '/organization'];
+export const PROTECTED_V1_PATHS = ['/suppliers', '/product-versions', '/business-services', '/crypto-assets', '/graph', '/evidence', '/cbom-ingestions', '/organization', '/intelligence', '/migration'];
 
 export function createApp(deps: AppDeps = {}): Express {
   const config = { ...defaultConfig, ...deps.config };
@@ -77,6 +83,11 @@ export function createApp(deps: AppDeps = {}): Express {
   const organizations = new SqliteOrganizationRepository(db, graph);
   v1.use(cbomRouter(cbom));
   v1.use(organizationRouter(organizations, new OrganizationSnapshotService(organizations, graph, evidence, cbom)));
+  const migration = new SqliteMigrationRepository(db);
+  const intelligenceDeps = { organizations, graph, evidence, cbom, migration };
+  const engine = new MigrationEngineService(intelligenceDeps);
+  v1.use(intelligenceRouter({ deps: intelligenceDeps, readiness: new SupplierReadinessService(intelligenceDeps), risk: new RiskPropagationService(intelligenceDeps), engine }));
+  v1.use(migrationRouter(migration, engine));
   app.use('/api/v1', v1);
 
   app.use(notFound);

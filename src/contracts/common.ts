@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** Version of the shared contract package. Bump MINOR for additive changes, MAJOR for breaking ones. */
-export const CONTRACT_VERSION = '1.3.0';
+export const CONTRACT_VERSION = '1.4.0';
 
 /** Opaque, sanitized identifier/alias. No slashes, spaces or path characters. */
 export const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;

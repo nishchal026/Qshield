@@ -8,11 +8,13 @@ import { captureLogger, testApp } from './helpers.js';
 type EvidenceUpdateEvent = Extract<DomainEvent, { event_type: 'supplier_evidence_update' }>;
 
 const ALL: Permission[] = ['graph:read', 'graph:write', 'evidence:read', 'evidence:write'];
+const PLAN: Permission[] = ['plan:read', 'plan:write', 'simulation:run'];
 
 /** Synthetic principals: two tenants with full graph/evidence rights, a read-only user and a no-graph user. */
 export function v1App(opts: { db?: Db } = {}) {
   const tokens = { a: generateToken(), b: generateToken(), readonly: generateToken(), none: generateToken(), expired: generateToken(), verifier: generateToken(), supplierUser: generateToken(),
-    adminA: generateToken(), adminB: generateToken(), graphOnly: generateToken() };
+    adminA: generateToken(), adminB: generateToken(), graphOnly: generateToken(),
+    plannerA: generateToken(), plannerB: generateToken(), planViewer: generateToken(), noEvidencePlanner: generateToken() };
   const entry = (token: string, tenant: string, org: string, principal: string, permissions: Permission[], extra = {}) =>
     ({ sha256: hashToken(token), tenant_id: tenant, org_id: org, principal_id: principal, principal_type: 'user' as const, permissions, ...extra });
   const authenticator = new ApiKeyAuthenticator([
@@ -27,6 +29,11 @@ export function v1App(opts: { db?: Db } = {}) {
     entry(tokens.adminA, 't-a', 'org-a', 'admin-a', [...ALL, 'org:admin']),
     entry(tokens.adminB, 't-b', 'org-b', 'admin-b', [...ALL, 'org:admin']),
     entry(tokens.graphOnly, 't-a', 'org-a', 'graph-reader-a', ['graph:read']),
+    // Phase 02: migration planners (plan:* + simulation:run), a read-only plan viewer and a planner without evidence:read.
+    entry(tokens.plannerA, 't-a', 'org-a', 'planner-a', [...ALL, 'org:admin', ...PLAN]),
+    entry(tokens.plannerB, 't-b', 'org-b', 'planner-b', [...ALL, 'org:admin', ...PLAN]),
+    entry(tokens.planViewer, 't-a', 'org-a', 'plan-viewer-a', ['graph:read', 'evidence:read', 'plan:read']),
+    entry(tokens.noEvidencePlanner, 't-a', 'org-a', 'planner-noev-a', ['graph:read', ...PLAN]),
   ]);
   const db = opts.db ?? openDatabase(':memory:');
   const logger = captureLogger();

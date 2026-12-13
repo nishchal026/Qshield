@@ -5,6 +5,8 @@ import { CONTRACT_VERSION, MigrationBudgetSchema } from './common.js';
 import * as d from './domain.js';
 import * as e from './events.js';
 import * as o from './organization.js';
+import * as m from './migration.js';
+import * as i from './intelligence.js';
 
 /** Every published schema, by name. Single source for fixtures tests and JSON Schema generation. */
 export const DomainSchemas = {
@@ -51,6 +53,26 @@ export const ApiSchemas = {
   ProductVersionUpdate: o.ProductVersionUpdateSchema,
   BusinessServiceUpdate: o.BusinessServiceUpdateSchema,
   CryptoAssetUpdate: o.CryptoAssetUpdateSchema,
+  PlanningPlan: m.PlanningPlanSchema,
+  PlanningPlanCreate: m.PlanningPlanCreateSchema,
+  PlanningPlanUpdate: m.PlanningPlanUpdateSchema,
+  PlanTask: m.PlanTaskSchema,
+  PlanTaskCreate: m.PlanTaskCreateSchema,
+  PlanTaskUpdate: m.PlanTaskUpdateSchema,
+  MigrationAlternative: m.MigrationAlternativeSchema,
+  MigrationAlternativeCreate: m.MigrationAlternativeCreateSchema,
+  MigrationAlternativeUpdate: m.MigrationAlternativeUpdateSchema,
+  SupplierCommitmentCreate: m.SupplierCommitmentCreateSchema,
+  PlanEvaluation: m.PlanEvaluationSchema,
+  SimulationRequest: m.SimulationRequestSchema,
+  SimulationResult: m.SimulationResultSchema,
+  OptimizationRequest: m.OptimizationRequestSchema,
+  OptimizationResult: m.OptimizationResultSchema,
+  CryptoInventoryReport: i.CryptoInventoryReportSchema,
+  SupplierReadinessList: i.SupplierReadinessListSchema,
+  RiskPropagationReport: i.RiskPropagationReportSchema,
+  BlastRadiusReport: i.BlastRadiusReportSchema,
+  MigrationBlockerReport: i.MigrationBlockerReportSchema,
 } as const;
 
 export const AllSchemas: Record<string, z.ZodType> = { ...ApiSchemas, ...DomainSchemas, ...IntegrationSchemas };

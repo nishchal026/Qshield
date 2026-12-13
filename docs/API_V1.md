@@ -1,19 +1,19 @@
 # API v1
 
-Contract version **1.3.0** (`CONTRACT_VERSION` in `src/contracts/common.ts`, also returned by `/health`). JSON only (`Content-Type: application/json` on POST and PATCH, else 415). All responses carry `X-Request-Id` (a well-formed incoming one is reused).
+Contract version **1.4.0** (`CONTRACT_VERSION` in `src/contracts/common.ts`, also returned by `/health`). JSON only (`Content-Type: application/json` on POST and PATCH, else 415). All responses carry `X-Request-Id` (a well-formed incoming one is reused).
 
 ## Authentication (Phase 2)
 | Route group | Auth |
 |---|---|
 | `GET /health` | none |
 | `POST /api/v1/assess`, `POST /assess` | **none** (Phase 1 compatibility). Stateless, persists nothing; bind to localhost. Adding auth here (`assessment:run`) is a breaking change scheduled with Rahul's adapter. |
-| `/api/v1/{suppliers,product-versions,business-services,crypto-assets,graph,evidence,cbom-ingestions,organization}/*` | `Authorization: Bearer <token>` + explicit permission (`PROTECTED_V1_PATHS` in `src/app.ts`) |
+| `/api/v1/{suppliers,product-versions,business-services,crypto-assets,graph,evidence,cbom-ingestions,organization,intelligence,migration}/*` | `Authorization: Bearer <token>` + explicit permission (`PROTECTED_V1_PATHS` in `src/app.ts`) |
 
 Tokens are local-development API keys (`qsk_` + 43 base64url chars). The server stores only their SHA-256, each bound to `tenant_id`, `org_id`, `principal_id`, `principal_type` and an explicit permission list (optional `expires_at`). That binding is the request's `AccessContext`; bodies may not contain `tenant_id`/`org_id` (strict schemas → 400) and every query is filtered by the caller's tenant + org. No keys configured = every protected request is 401. Keys are refused when `NODE_ENV=production`. Tokens and `Authorization` headers are never logged.
 
 ```bash
 npm run auth:create-key -- --tenant t-demo --org org-demo --principal dev-1 \
-  --permissions graph:read,graph:write,evidence:read,evidence:write,org:admin   # prints token once; org:admin only to edit the organization
+  --permissions graph:read,graph:write,evidence:read,evidence:write,org:admin,plan:read,plan:write,simulation:run   # prints token once; grant only what is needed
 export QSHIELD_API_KEYS_FILE=.qshield/api-keys.json TOKEN=<printed token>
 ```
 
@@ -26,7 +26,7 @@ export QSHIELD_API_KEYS_FILE=.qshield/api-keys.json TOKEN=<printed token>
 | 422 | `invalid_reference`, `evidence_insufficient`, `invalid_initial_state`, `verification_not_allowed` | not in caller scope (other tenants' ids look identical to missing) |
 
 ## GET /health
-`200 {"status":"ok","service":"qshield-api","contract_version":"1.3.0"}`
+`200 {"status":"ok","service":"qshield-api","contract_version":"1.4.0"}`
 
 ## POST /api/v1/assess  (alias: POST /assess, from contract v0.2)
 Request: `{"records":[Record, ...]}` — 1..1000 records, body ≤ `BODY_LIMIT` (default 256kb).
@@ -83,12 +83,43 @@ Bodies are the v1 contract schemas **minus `tenant_id`/`org_id`** (server-assign
 
 **Money.** `migration_budget = {amount_minor, currency}`: an **integer number of minor units** (INR paise, USD/EUR cents, GBP pence; `CURRENCY_MINOR_UNITS`), `0 ≤ amount_minor ≤ 2^53-1`, currency `INR | USD | EUR | GBP`. INR 30 lakh = `{"amount_minor":300000000,"currency":"INR"}`. No floats, no currency conversion. **Deadline.** `migration_deadline` is a real ISO calendar date `YYYY-MM-DD` between 2000-01-01 and 2100-12-31 (2027-02-29 → 400). **Missing ≠ zero:** an absent budget or deadline means "not configured". Existing organizations were not given invented values by the migration; `amount_minor: 0` is a real budget of zero. SQLite stores the document plus CHECK-constrained mirror columns and a `revision` counter (migration v3).
 
-**Snapshot** (`OrganizationSnapshot`, `snapshot_version` 1.0, `mode: "real"`): `organization` (null if not provisioned) and `organization_revision`; `suppliers`, `product_versions`, `business_services`, `crypto_assets`, `dependency_edges` (stored documents, deterministic id order); `evidence {access, items}` and `assessments {access, cbom_ingestions}` (`access: "not_permitted"` and counts null without evidence:read). CBOM entries are sanitized ingestion summaries only (id, supplier, time, evidence id, ruleset version, counts). Never included: the assessment input, CBOM components, file names, source paths, artifact digests, key hashes or credentials. `collections.<name> = {returned, total, truncated}` with at most `limits.per_collection` (500) items each. `analytics` lists every analytic the backend does **not** compute yet as `{status:"not_available", reason:"not_implemented", planned_phase}`: supplier readiness (03), risk propagation, blast radius, migration blockers (04), critical path, Impact Simulation, migration optimization (05), continuous reassessment (07). There is no snapshot write endpoint; data changes only through the per-entity routes.
+**Snapshot** (`OrganizationSnapshot`, `snapshot_version` 1.0, `mode: "real"`): `organization` (null if not provisioned) and `organization_revision`; `suppliers`, `product_versions`, `business_services`, `crypto_assets`, `dependency_edges` (stored documents, deterministic id order); `evidence {access, items}` and `assessments {access, cbom_ingestions}` (`access: "not_permitted"` and counts null without evidence:read). CBOM entries are sanitized ingestion summaries only (id, supplier, time, evidence id, ruleset version, counts). Never included: the assessment input, CBOM components, file names, source paths, artifact digests, key hashes or credentials. `collections.<name> = {returned, total, truncated}` with at most `limits.per_collection` (500) items each. `analytics` gives each analytic's status: since contract 1.4 (Phase 02) supplier readiness, risk propagation, blast radius, migration blockers, critical path, Impact Simulation and migration optimization are `{status:"available", endpoint}` (computed on demand by that endpoint; the snapshot embeds no computed values), and continuous reassessment is `{status:"not_available", reason:"not_implemented", planned_phase:"03"}`. There is no snapshot write endpoint; data changes only through the per-entity routes.
 
 ```bash
 curl -s -X PATCH $B/organization -H "$H" -H "$J" -d '{"display_name":"Demo Bank","migration_budget":{"amount_minor":300000000,"currency":"INR"},"migration_deadline":"2027-03-29"}'
 curl -s $B/organization/snapshot -H "$H"
 curl -s -X PATCH $B/suppliers/s1 -H "$H" -H "$J" -d '{"tier":2}'
+```
+
+### Quantum intelligence (Phase 02, read-only, `graph:read` + `evidence:read`)
+Methodology: `docs/QUANTUM_INTELLIGENCE_ENGINE.md`. All results `mode:"real"`, computed on request, deterministic; unknown query parameters → 400.
+
+| Method & path | Notes |
+|---|---|
+| `GET /intelligence/crypto-inventory` | Every crypto asset assessed by the existing engine, with provenance (`cbom_ingestion` / `engine_on_registry_facts` / `none`), evidence freshness and confidence → `CryptoInventoryReport` |
+| `GET /intelligence/supplier-readiness[/:id]` | Readiness class, score (documented formula), migration risk, evidence confidence, coverage, counts, commitment, actions, explanation → `SupplierReadinessList` / report (404 if not in scope) |
+| `GET /intelligence/risk[?kind=]` | Propagated risk per node with worst path, uncertainty, cycles → `RiskPropagationReport` |
+| `GET /intelligence/blast-radius?kind=supplier\|product_version\|crypto_asset&id=` | Modeled downstream impact (`modeled:true`, not an observed incident) → `BlastRadiusReport` |
+| `GET /intelligence/migration-blockers[?plan_id=]` | Detected blockers (stable ids); `plan_id` also needs `plan:read` → `MigrationBlockerReport` |
+
+### Migration planning, schedule, simulation, optimization (Phase 02)
+Methodology and assumptions: `docs/MIGRATION_ENGINE.md`. Money = integer minor units in the plan currency (other currency → 422 `currency_mismatch`, no FX). Durations = integer elapsed calendar days.
+
+| Method & path | Permission | Notes |
+|---|---|---|
+| `POST /migration/plans`, `GET /migration/plans`, `GET /migration/plans/:id` | plan:write / plan:read | `PlanningPlan`; list is paged |
+| `PATCH /migration/plans/:id` | plan:write | strict partial incl. `baseline_selections`, optional `expected_revision` (409 `version_conflict`) |
+| `POST/GET /migration/plans/:id/tasks`, `PATCH /migration/tasks/:id` | plan:write / plan:read | predecessors in the same plan (422 `invalid_reference`), cycles → 422 `dependency_cycle`, limits → 422 `limit_exceeded`; no delete (status `cancelled`) |
+| `POST/GET /migration/plans/:id/alternatives`, `PATCH /migration/alternatives/:id` | plan:write / plan:read | per-task duration/cost deltas grouped by `decision_id` |
+| `POST/GET /migration/commitments` | plan:write / plan:read | supplier commitments as claims (`claimed`/`unknown`/`inferred`; else 422 `invalid_initial_state`) |
+| `GET /migration/plans/:id/schedule` | plan:read | baseline `PlanEvaluation` (CPM, feasibility, variances, issues, explanation) |
+| `POST /migration/plans/:id/simulate` | simulation:run + plan:read + graph:read + evidence:read | `SimulationRequest` → `SimulationResult`; `persisted:false`, never writes |
+| `POST /migration/plans/:id/optimize` | same | optional `{budget?, deadline?}` → `OptimizationResult` with disclosed search boundary |
+
+```bash
+curl -s $B/migration/plans/plan-foray-pqc/schedule -H "$H"
+curl -s -X POST $B/migration/plans/plan-foray-pqc/simulate -H "$H" -H "$J" -d '{"alternative_selections":{"dec-helix-ledger":"alt-helix-upgrade"}}'
+curl -s -X POST $B/migration/plans/plan-foray-pqc/optimize -H "$H" -H "$J" -d '{}'
 ```
 
 ### CBOM ingestion (Phase 2.2, Rahul)
@@ -145,7 +176,7 @@ curl -s -X POST $B/evidence/stale-check -H "$H" -H "$J" -d '{}'
 | 404 | `not_found` |
 | 404 | `organization_not_provisioned` (GET /organization) |
 | 409 | `conflict`, `duplicate_edge`, `invalid_transition`, `version_conflict`, `duplicate_artifact`, `verified_record_locked`, `provenance_locked` |
-| 422 | `invalid_reference`, `evidence_insufficient`, `invalid_initial_state`, `verification_not_allowed` |
+| 422 | `invalid_reference`, `evidence_insufficient`, `invalid_initial_state`, `verification_not_allowed`, `currency_mismatch`, `dependency_cycle`, `limit_exceeded` |
 | 413 | `payload_too_large` |
 | 415 | `unsupported_media_type` (multipart, form, text, missing type) |
 | 500 | `assessment_failed` (rule threw / invalid rule output), `internal_error` |

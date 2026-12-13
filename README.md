@@ -1,7 +1,7 @@
 # Qshield V2 — API and frontend
 
 Privacy-first Quantum Supply Chain Intelligence & Migration Orchestration Platform. Team Foray, CodeRed 2026.
-This repo holds the backend modular monolith (Node.js >= 22.13, TypeScript, Express 5, Zod 4, SQLite via `node:sqlite`), the shared contracts (v1.3.0) and the React frontend (`frontend/`). Current status: [IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+This repo holds the backend modular monolith (Node.js >= 22.13, TypeScript, Express 5, Zod 4, SQLite via `node:sqlite`), the shared contracts (v1.4.0) and the React frontend (`frontend/`). Current status: [IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md). Phase 02 added the quantum intelligence engine (readiness, risk propagation, blast radius, blockers) and the migration engine (plans, critical path, Impact Simulation, optimization): [QUANTUM_INTELLIGENCE_ENGINE.md](docs/QUANTUM_INTELLIGENCE_ENGINE.md), [MIGRATION_ENGINE.md](docs/MIGRATION_ENGINE.md).
 
 ## Run
 ```bash
@@ -10,12 +10,12 @@ npm test                      # vitest + supertest (in-memory / temp-dir SQLite;
 npm run typecheck
 npm run build
 # create a local-dev API key (token printed once; only its hash is stored in .qshield/api-keys.json)
-npm run auth:create-key -- --tenant t-demo --org org-demo --principal dev-1 --permissions graph:read,graph:write,evidence:read,evidence:write
+npm run auth:create-key -- --tenant t-demo --org org-demo --principal dev-1 --permissions graph:read,graph:write,evidence:read,evidence:write,plan:read,simulation:run
 # PowerShell: $env:QSHIELD_API_KEYS_FILE='.qshield/api-keys.json'
 export QSHIELD_API_KEYS_FILE=.qshield/api-keys.json QSHIELD_DB_PATH=data/qshield.db
 npm start                     # or: npm run dev. DB file is created + migrated on start.
 # optional: fictional "Foray National Bank" demo data in a separate dev DB (no key printed; see the script header)
-npm run seed:demo -- --db data/dev-demo.db
+npm run seed:demo -- --db data/dev-demo.db   # also seeds the fictional plan plan-foray-pqc (Impact Simulation demo)
 ```
 Env vars (see `.env.example`; not auto-loaded): `HOST`, `PORT`, `CORS_ORIGINS`, `BODY_LIMIT`, `QSHIELD_DB_PATH`, `QSHIELD_API_KEYS_FILE` / `QSHIELD_API_KEYS`. Without keys every graph/evidence request is 401. Reset local data by deleting `data/`.
 
@@ -34,9 +34,9 @@ Expected: `fixtures/expected-assessment-response.json` (deterministic crypto ass
 - `src/services/boundaries.ts` — typed module interfaces per owner.
 - `src/db/` — SQLite (`node:sqlite`) open + migrations. `src/repositories/` — tenant-scoped graph store and evidence lifecycle.
 - `src/auth/`, `src/middleware/auth.ts` — local-dev API keys → `AccessContext`; `src/middleware/privacyGuard.ts`.
-- `src/routes/v1/` — graph, evidence, CBOM ingestion and organization routes. `src/services/` — event bus, CBOM ingestion, organization snapshot.
+- `src/routes/v1/` — graph, evidence, CBOM ingestion, organization, intelligence and migration routes. `src/services/` — event bus, CBOM ingestion, organization snapshot, `intelligence/` (readiness, risk, blockers) and `migration/` (CPM, evaluation, simulation, optimization).
 - `scripts/create-api-key.ts` — local key generator. `scripts/seed-demo.ts` — dev-only fictional demo seed.
 - `fixtures/` — v0.2 request fixtures and `v1/contracts.json` (one valid example per schema).
 - `contracts/CONTRACT.md`, `contracts/assessment-*.schema.json` — v0.2 handoff, kept for reference; v1 supersedes.
 
-Docs: [API](docs/API_V1.md) · [Architecture](docs/ARCHITECTURE.md) · [Team contracts](docs/TEAM_CONTRACTS.md) · [Roadmap](docs/ROADMAP.md)
+Docs: [API](docs/API_V1.md) · [Architecture](docs/ARCHITECTURE.md) · [Team contracts](docs/TEAM_CONTRACTS.md) · [Roadmap](docs/MASTER_ROADMAP.md) · [Phase 02 report](docs/PHASE_02_REPORT.md)

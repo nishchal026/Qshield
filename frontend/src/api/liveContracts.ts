@@ -66,6 +66,9 @@ export interface WireEvidenceView {
 }
 export interface WireCollectionInfo { returned: number; total: number; truncated: boolean }
 export interface WireUnavailableAnalytic { status: "not_available"; reason: "not_implemented"; planned_phase: string }
+/** Contract 1.4: computed on demand by the named endpoint. */
+export interface WireAvailableAnalytic { status: "available"; endpoint: string }
+export type WireAnalytic = WireUnavailableAnalytic | WireAvailableAnalytic;
 export interface WireCbomAssessment {
   ingestion_id: string;
   supplier_id: string;
@@ -94,7 +97,7 @@ export interface WireSnapshot {
   assessments: { access: "granted" | "not_permitted"; cbom_ingestions: WireCbomAssessment[] };
   collections: Record<WireCollectionName, WireCollectionInfo | null>;
   limits: { max_items_per_collection: number };
-  analytics: Record<string, WireUnavailableAnalytic>;
+  analytics: Record<string, WireAnalytic>;
 }
 
 /** Thrown when a live response does not have the expected shape; the message never contains response data. */
@@ -145,6 +148,8 @@ const isEvidenceView = (v: unknown): v is WireEvidenceView => isRec(v) && isRec(
 const isCollectionInfo = (v: unknown): v is WireCollectionInfo => isRec(v) && isCount(v.returned) && isCount(v.total) && typeof v.truncated === "boolean";
 const isUnavailable = (v: unknown): v is WireUnavailableAnalytic => isRec(v) && v.status === "not_available" && v.reason === "not_implemented"
   && typeof v.planned_phase === "string" && /^\d{2}$/.test(v.planned_phase);
+const isAvailable = (v: unknown): v is WireAvailableAnalytic => isRec(v) && v.status === "available"
+  && typeof v.endpoint === "string" && /^\/[a-z0-9/{}_-]+$/.test(v.endpoint) && Object.keys(v).length === 2;
 const isCbomAssessment = (v: unknown): v is WireCbomAssessment => isRec(v) && isStr(v.ingestion_id) && isStr(v.supplier_id)
   && isStr(v.received_at) && isStr(v.ruleset_version) && isRec(v.summary) && isCount(v.summary.assessed)
   && isCount(v.summary.insufficient_data) && isCount(v.summary.not_assessed) && isCount(v.summary.unparsed);
@@ -166,7 +171,7 @@ export function isSnapshot(v: unknown): v is WireSnapshot {
   const collections = v.collections;
   if (!isRec(collections) || !SNAPSHOT_COLLECTIONS.every((k) => collections[k] === null || isCollectionInfo(collections[k]))) return false;
   if (!isRec(v.limits) || !isCount(v.limits.max_items_per_collection)) return false;
-  return isRec(v.analytics) && Object.values(v.analytics).every(isUnavailable);
+  return isRec(v.analytics) && Object.values(v.analytics).every((a) => isUnavailable(a) || isAvailable(a));
 }
 
 /** Response body of GET /organization/snapshot is `{ data: snapshot }`. */

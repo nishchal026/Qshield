@@ -158,6 +158,17 @@ export const INVENTORY_STATEMENT = 'Supplier-declared cryptographic inventory fr
   + 'declaration: it does not establish deployment, observed use or a verified implementation, and an incomplete '
   + 'inventory is not evidence of safety.';
 
+/** Stored engine result for one CBOM-created asset (Phase 02, intelligence input). */
+export interface StoredAssetAssessment {
+  ingestion_id: string;
+  ruleset_version: string;
+  status: 'assessed' | 'insufficient_data' | 'not_assessed';
+  priority: 'low' | 'medium' | 'high' | null;
+  classification: 'vulnerable' | 'transitional' | 'post_quantum' | null;
+  security_basis: string;
+  explanation: string;
+}
+
 export class CbomIngestionService {
   constructor(
     private readonly db: Db,
@@ -269,6 +280,29 @@ export class CbomIngestionService {
 
   count(ctx: AccessContext): number {
     return countRows(this.db, 'cbom_ingestions', ctx);
+  }
+
+  /**
+   * Phase 02: the stored assessment of every asset created by an ingestion, keyed by asset id, for the intelligence
+   * engine. Returns only the engine's stored result and provenance (no declared fields, source paths or warnings).
+   * Bounded to the newest `limit` ingestions.
+   */
+  assetAssessments(ctx: AccessContext, limit = 500): Map<string, StoredAssetAssessment> {
+    const rows = this.db.prepare(`SELECT doc FROM cbom_ingestions WHERE tenant_id = ? AND org_id = ?
+      ORDER BY received_at DESC, id DESC LIMIT ?`).all(...scope(ctx), limit) as { doc: string }[];
+    const out = new Map<string, StoredAssetAssessment>();
+    for (const row of rows) {
+      const doc = JSON.parse(row.doc) as CbomIngestion;
+      for (const r of doc.results) {
+        if (out.has(r.asset_id)) continue;
+        out.set(r.asset_id, {
+          ingestion_id: doc.id, ruleset_version: doc.ruleset.version, status: r.result.status,
+          priority: r.result.priority, classification: r.detail.classification, security_basis: r.detail.security_basis,
+          explanation: r.detail.explanation.slice(0, 400),
+        });
+      }
+    }
+    return out;
   }
 
   /** Inventory from the given ingestion, or from the most recent one. */

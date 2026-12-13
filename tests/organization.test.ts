@@ -223,7 +223,7 @@ describe('organization persistence and migration v3', () => {
     expect(columns(db)).toEqual(expect.arrayContaining(['revision', 'migration_budget_minor', 'migration_budget_currency', 'migration_deadline']));
     migrate(db);
     migrate(db);
-    expect((db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]).map((r) => r.version)).toEqual([1, 2, 3]);
+    expect((db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]).map((r) => r.version)).toEqual([1, 2, 3, 4]); // v4 (Phase 02) is applied after v3
     db.close();
   });
 
@@ -257,7 +257,7 @@ describe('organization persistence and migration v3', () => {
     expect(after.body.data).toMatchObject({ migration_budget: INR_30_LAKH, migration_deadline: '2027-03-29' });
     expect(after.body.meta.revision).toBe(2);
     expect((await again.A.get('/api/v1/suppliers/s-old')).status).toBe(200);
-    expect((reopened.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get() as { n: number }).n).toBe(3);
+    expect((reopened.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get() as { n: number }).n).toBe(4); // v3 and v4 applied on upgrade
     reopened.close();
   });
 
